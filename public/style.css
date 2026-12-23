@@ -146,3 +146,78 @@ body.obs[data-theme] .event-art{width:min(60%,38vw)}
 .obs .draw-count strong{font-size:clamp(24px,3.7vh,44px)}
 .obs .draw-count strong small{font-size:clamp(14px,2vh,22px)}
 @media(max-width:760px){body[data-theme] .event-top{min-height:112px}body[data-theme] .event-art{width:95%}body[data-theme] .event-top .row{padding:6px 8px}body[data-theme]::before{width:215vw;opacity:.45}.numbers{gap:3px}.number{font-size:11px}.draw-count strong{font-size:19px}.draw-count strong small{font-size:12px}}
+
+/* Animated illustration, stage lighting and event reveal choreography. */
+body[data-theme]::before{transform-origin:76% 45%;animation:ambient-pan 28s ease-in-out infinite alternate;will-change:transform}
+@keyframes ambient-pan{0%{transform:translate3d(1.5%,0,0) scale(1.03)}100%{transform:translate3d(-1%,-1.5%,0) scale(1.11)}}
+.ambient-motion{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;isolation:isolate}
+.light-beam{position:absolute;top:-45%;width:40vw;height:155vh;transform-origin:50% 0;filter:blur(28px);opacity:.20;background:linear-gradient(180deg,var(--accent,#f5d845),transparent 75%);clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);mix-blend-mode:screen}
+.beam-a{left:4%;animation:beam-a 16s ease-in-out infinite alternate}
+.beam-b{right:1%;animation:beam-b 21s ease-in-out infinite alternate;background:linear-gradient(180deg,var(--detail,#f5d845),transparent 80%)}
+@keyframes beam-a{from{transform:rotate(-16deg)}to{transform:rotate(21deg)}}
+@keyframes beam-b{from{transform:rotate(19deg)}to{transform:rotate(-28deg)}}
+.spark{position:absolute;display:block;left:var(--x);top:var(--y);width:var(--s);height:var(--s);background:var(--accent,#efd169);border-radius:50%;box-shadow:0 0 8px var(--accent,#efd169),0 0 18px var(--accent,#efd169);opacity:0;animation:spark-drift var(--duration) var(--delay) infinite ease-in-out;will-change:transform,opacity}
+.spark:nth-of-type(4n){border-radius:0;clip-path:polygon(50% 0,59% 40%,100% 50%,59% 60%,50% 100%,41% 60%,0 50%,41% 40%);width:calc(var(--s)*2.8);height:calc(var(--s)*2.8);filter:drop-shadow(0 0 4px var(--accent))}
+@keyframes spark-drift{0%,100%{transform:translate3d(0,18px,0) scale(.6);opacity:0}25%{opacity:.8}55%{transform:translate3d(22px,-35px,0) scale(1.25);opacity:.6}82%{opacity:.15}}
+header,main{position:relative;z-index:1}
+body[data-theme] .event-art{animation:banner-drift 18s ease-in-out infinite alternate;transform-origin:right center}
+@keyframes banner-drift{from{transform:translateY(-50%) scale(1)}to{transform:translateY(-50%) scale(1.05)}}
+body[data-theme] .event-top:before{content:"";position:absolute;left:0;bottom:0;right:0;height:2px;z-index:-1;background:linear-gradient(90deg,transparent 10%,var(--accent) 35%,white 50%,var(--accent) 65%,transparent 90%);transform:translateX(-100%);animation:line-shine 8s ease-in-out infinite}
+@keyframes line-shine{0%,35%{transform:translateX(-100%);opacity:0}48%{opacity:1}65%,100%{transform:translateX(100%);opacity:0}}
+.ball-wrap{position:relative;display:grid;place-items:center;isolation:isolate;overflow:visible}
+.draw-wheel{position:absolute;width:min(95%,270px);aspect-ratio:1;border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);border-radius:50%;z-index:-1;opacity:.75;box-shadow:0 0 20px #0004}
+.draw-wheel:before,.draw-wheel:after{content:"";position:absolute;inset:8%;border:2px solid transparent;border-top-color:var(--accent);border-bottom-color:var(--accent);border-radius:50%;opacity:.60;animation:wheel-turn 18s linear infinite}
+.draw-wheel:after{inset:17%;border:1px dashed color-mix(in srgb,var(--accent) 60%,transparent);animation:wheel-turn 26s linear infinite reverse}
+@keyframes wheel-turn{to{transform:rotate(360deg)}}
+.draw-panel.rolling .draw-wheel:before{animation-duration:.8s;opacity:1;border-width:3px}
+.draw-panel.rolling .draw-wheel:after{animation-duration:2s}
+.draw-panel.rolling .ball{animation:draw-scroll .17s ease-out infinite;color:var(--fg)}
+@keyframes draw-scroll{from{transform:translateY(-5px) scale(.94);opacity:.55}to{transform:translateY(0) scale(1);opacity:1}}
+.draw-panel.revealed .draw-wheel{animation:wheel-reveal .9s cubic-bezier(.17,.7,.27,1) both}
+@keyframes wheel-reveal{0%{scale:.85;box-shadow:0 0 0 0 var(--accent)}55%{scale:1.13;box-shadow:0 0 26px 2px var(--accent)}100%{scale:1;box-shadow:0 0 20px #0004}}
+.ball.pulse{animation:ball-reveal .8s cubic-bezier(.18,.8,.18,1) both}
+@keyframes ball-reveal{0%{transform:perspective(500px) rotateX(-55deg) scale(.6);opacity:.2}65%{transform:perspective(500px) rotateX(0) scale(1.12);opacity:1}100%{transform:none}}
+.count-pop strong{animation:count-bump .45s ease-out}
+@keyframes count-bump{0%{transform:translateY(4px);opacity:.5}65%{transform:translateY(-2px);opacity:1}100%{transform:none}}
+.number.last{animation:cell-highlight .8s ease-out both}
+@keyframes cell-highlight{0%{filter:brightness(1.75)}100%{filter:brightness(1)}}
+.slot{position:relative;isolation:isolate;overflow:hidden}
+.slot.active,.obs .slot.active{animation:none;background:color-mix(in srgb,var(--stage,#24262c) 80%,transparent);border:1px solid var(--accent)}
+.slot.active:before{content:"";position:absolute;inset:-40%;z-index:-1;opacity:.2;background:conic-gradient(from 0deg,transparent,var(--accent),transparent 40%);animation:wheel-turn 3.5s linear infinite}
+.slot.active h2,.slot.active strong,.slot.active img,.obs .slot.active h2,.obs .slot.active strong{animation:slot-drop .32s ease-out infinite}
+@keyframes slot-drop{0%{transform:translateY(-5px);opacity:.65}100%{transform:translateY(1px);opacity:1}}
+.slot-revealed{animation:slot-glory .85s ease-out both}
+@keyframes slot-glory{0%{transform:scale(.95);opacity:.4}65%{transform:scale(1.025);opacity:1}100%{transform:none}}
+.celebration-message{border:2px solid var(--accent);box-shadow:0 14px 70px #0008,0 0 35px color-mix(in srgb,var(--accent) 40%,transparent)}
+.obs .ambient-motion{opacity:1}
+.obs .draw-wheel{width:min(95%,33vh)}
+@media(max-width:760px){.draw-wheel{width:min(80%,175px)}.light-beam{opacity:.12}.ambient-motion .spark:nth-of-type(n+15){display:none}}
+@media(prefers-reduced-motion:reduce){body[data-theme]::before,body[data-theme] .event-art,body[data-theme] .event-top:before,.ambient-motion,.draw-wheel:before,.draw-wheel:after,.draw-panel.rolling .ball,.draw-panel.revealed .draw-wheel,.ball.pulse,.count-pop strong,.number.last,.slot.active:before,.slot.active h2,.slot.active strong,.slot.active img,.obs .slot.active h2,.obs .slot.active strong,.slot-revealed{animation:none!important}.ambient-motion{display:none}}
+.spark-0{--x:7%;--y:12%;--s:2px;--duration:6s;--delay:-0.00s}
+.spark-1{--x:36%;--y:35%;--s:3px;--duration:7s;--delay:-1.43s}
+.spark-2{--x:65%;--y:58%;--s:4px;--duration:8s;--delay:-2.86s}
+.spark-3{--x:94%;--y:81%;--s:5px;--duration:9s;--delay:-4.29s}
+.spark-4{--x:23%;--y:7%;--s:2px;--duration:10s;--delay:-5.72s}
+.spark-5{--x:52%;--y:30%;--s:3px;--duration:11s;--delay:-7.15s}
+.spark-6{--x:81%;--y:53%;--s:4px;--duration:12s;--delay:-8.58s}
+.spark-7{--x:10%;--y:76%;--s:5px;--duration:13s;--delay:-10.01s}
+.spark-8{--x:39%;--y:2%;--s:2px;--duration:6s;--delay:-11.44s}
+.spark-9{--x:68%;--y:25%;--s:3px;--duration:7s;--delay:-0.87s}
+.spark-10{--x:97%;--y:48%;--s:4px;--duration:8s;--delay:-2.30s}
+.spark-11{--x:26%;--y:71%;--s:5px;--duration:9s;--delay:-3.73s}
+.spark-12{--x:55%;--y:94%;--s:2px;--duration:10s;--delay:-5.16s}
+.spark-13{--x:84%;--y:20%;--s:3px;--duration:11s;--delay:-6.59s}
+.spark-14{--x:13%;--y:43%;--s:4px;--duration:12s;--delay:-8.02s}
+.spark-15{--x:42%;--y:66%;--s:5px;--duration:13s;--delay:-9.45s}
+.spark-16{--x:71%;--y:89%;--s:2px;--duration:6s;--delay:-10.88s}
+.spark-17{--x:0%;--y:15%;--s:3px;--duration:7s;--delay:-0.31s}
+.spark-18{--x:29%;--y:38%;--s:4px;--duration:8s;--delay:-1.74s}
+.spark-19{--x:58%;--y:61%;--s:5px;--duration:9s;--delay:-3.17s}
+.spark-20{--x:87%;--y:84%;--s:2px;--duration:10s;--delay:-4.60s}
+.spark-21{--x:16%;--y:10%;--s:3px;--duration:11s;--delay:-6.03s}
+.spark-22{--x:45%;--y:33%;--s:4px;--duration:12s;--delay:-7.46s}
+.spark-23{--x:74%;--y:56%;--s:5px;--duration:13s;--delay:-8.89s}
+.spark-24{--x:3%;--y:79%;--s:2px;--duration:6s;--delay:-10.32s}
+.spark-25{--x:32%;--y:5%;--s:3px;--duration:7s;--delay:-11.75s}
+.spark-26{--x:61%;--y:28%;--s:4px;--duration:8s;--delay:-1.18s}
+.spark-27{--x:90%;--y:51%;--s:5px;--duration:9s;--delay:-2.61s}
