@@ -17,7 +17,11 @@ test('full bingo lifecycle and persistence',async()=>{
  await boot();assert.equal((await call('/api/events')).status,401);
  assert.equal((await call('/api/login',{key:'wrong'})).status,401);
  let r=await call('/api/login',{key:'test-key-123456789012345'});assert.equal(r.status,200);cookie=r.cookie.split(';')[0];
- r=await call('/api/events',{name:'Test',theme:'christmas'},true);assert.equal(r.status,201);code=r.data.code;
+ r=await call('/api/events',{name:'Test',theme:'christmas'},true);assert.equal(r.status,201);code=r.data.code;assert.equal(r.data.theme,'christmas');
+ assert.equal((await event('theme',{theme:'party'},false)).status,401);
+ assert.equal((await event('theme',{theme:'invalid'})).status,400);
+ for(const theme of ['party','afterparty','yearend','newyear','social','birthday','classic','christmas']){r=await event('theme',{theme});assert.equal(r.status,200);assert.equal(r.data.theme,theme)}
+ r=await event('theme',{theme:'afterparty'});assert.equal(r.data.theme,'afterparty');
  r=await event('join',{name:'Player'},false);assert.equal(r.status,201);token=r.data.token;
  const card=r.data.state.me.card;assert.equal(card.length,25);assert.equal(card[12],0);assert.equal(new Set(card).size,25);
  assert.equal((await event('join',{name:'Player'},false)).status,409);
@@ -32,7 +36,7 @@ test('full bingo lifecycle and persistence',async()=>{
  assert.equal((await event('award',{})).status,409);
  assert.equal((await event('finish',{})).status,200);
  await stop();await boot();
- r=await event('state',undefined,false,true);assert.equal(r.data.status,'finished');assert.equal(r.data.me.card.length,25);assert.equal(r.data.draws.length,75);assert.equal(r.data.lastAward.prize,'Gift');
+ r=await event('state',undefined,false,true);assert.equal(r.data.status,'finished');assert.equal(r.data.theme,'afterparty');assert.equal(r.data.me.card.length,25);assert.equal(r.data.draws.length,75);assert.equal(r.data.lastAward.prize,'Gift');
  const pub=await event('state',undefined,false,false);assert.equal(pub.data.me,null);assert.equal(pub.data.roster,undefined);assert.ok(!JSON.stringify(pub.data).includes(token));
  }finally{await stop();rmSync(dir,{recursive:true,force:true})}
 });

@@ -13,6 +13,7 @@ try{db=JSON.parse(readFileSync(dbFile,'utf8'))}catch(e){if(e.code!=='ENOENT')thr
 const save=()=>{writeFileSync(dbFile+'.tmp',JSON.stringify(db),{mode:0o600});renameSync(dbFile+'.tmp',dbFile)};
 const token=()=>randomBytes(24).toString('hex'), digest=x=>createHash('sha256').update(String(x)).digest();
 const equal=(a,b)=> timingSafeEqual(digest(a),digest(b));
+const themes=new Set(['classic','christmas','party','afterparty','yearend','newyear','social','birthday']);
 const sessions=new Map(), failures=new Map();
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 function newCard(){const cols=Array.from({length:5},(_,c)=>shuffle(Array.from({length:15},(_,i)=>c*15+i+1)).slice(0,5));return Array.from({length:5},(_,r)=>Array.from({length:5},(_,c)=>r===2&&c===2?0:cols[c][r])).flat()}
@@ -41,9 +42,9 @@ http.createServer(async(req,res)=>{
    return json(res,200,{ok:true},{'Set-Cookie':'bingo_admin='+t+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+(process.env.SECURE_COOKIE==='1'?'; Secure':'')})
  }
  if(m==='POST'&&p==='/api/logout'){const t=(req.headers.cookie||'').match(/(?:^|; )bingo_admin=([a-f0-9]+)/)?.[1];sessions.delete(t);return json(res,200,{ok:true},{'Set-Cookie':'bingo_admin=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'})}
- if(m==='GET'&&p==='/api/events'){if(!admin)fail(401,'管理者ログインが必要です');return json(res,200,Object.values(db.events).map(e=>({code:e.code,name:e.name,status:e.status,players:e.players.length})))}
- if(m==='POST'&&p==='/api/events'){if(!admin)fail(401,'管理者ログインが必要です');let code;do{code=randomBytes(4).toString('hex').toUpperCase()}while(db.events[code]);const name=clean(data.name);const e={code,name,theme:data.theme==='christmas'?'christmas':'classic',status:'lobby',draws:[],players:[],prizes:[],revision:0};db.events[code]=e;save();return json(res,201,view(e,null,true))}
- const match=p.match(/^\/api\/event\/([A-F0-9]{8})\/(state|join|start|draw|finish|prize|award)$/);if(!match)fail(404,'見つかりません');
+ if(m==='GET'&&p==='/api/events'){if(!admin)fail(401,'管理者ログインが必要です');return json(res,200,Object.values(db.events).map(e=>({code:e.code,name:e.name,theme:e.theme,status:e.status,players:e.players.length})))}
+ if(m==='POST'&&p==='/api/events'){if(!admin)fail(401,'管理者ログインが必要です');let code;do{code=randomBytes(4).toString('hex').toUpperCase()}while(db.events[code]);const name=clean(data.name);const e={code,name,theme:themes.has(data.theme)?data.theme:'classic',status:'lobby',draws:[],players:[],prizes:[],revision:0};db.events[code]=e;save();return json(res,201,view(e,null,true))}
+ const match=p.match(/^\/api\/event\/([A-F0-9]{8})\/(state|join|start|draw|finish|prize|award|theme)$/);if(!match)fail(404,'見つかりません');
  const e=db.events[match[1]],action=match[2];if(!e)fail(404,'大会コードが見つかりません');
  const player=e.players.find(x=>x.token===req.headers['x-player-token']);
  if(m==='GET'&&action==='state'){if(u.searchParams.get('since')===String(e.revision))return json(res,200,{unchanged:true});return json(res,200,view(e,player,admin))}
@@ -54,6 +55,7 @@ http.createServer(async(req,res)=>{
  const pl={id:randomBytes(6).toString('hex'),token:token(),name,card:newCard(),wonAt:null};e.players.push(pl);update(e);return json(res,201,{token:pl.token,state:view(e,pl)})
  }
  if(!admin)fail(401,'管理者ログインが必要です');
+ if(action==='theme'){if(!themes.has(data.theme))fail(400,'テーマを選択してください');e.theme=data.theme}
  if(action==='start'){if(e.status!=='lobby')fail(409,'開始済みです');e.status='live'}
  if(action==='draw'){if(e.status!=='live')fail(409,'開催中のみ抽選できます');const remaining=Array.from({length:75},(_,i)=>i+1).filter(n=>!e.draws.includes(n));if(!remaining.length)fail(409,'全番号抽選済みです');e.draws.push(remaining[randomInt(remaining.length)]);for(const p of e.players)if(!p.wonAt&&lines(p.card,e.draws).includes(5))p.wonAt=e.draws.length}
  if(action==='finish'){if(e.status!=='live')fail(409,'開催中のみ終了できます');e.status='finished'}
