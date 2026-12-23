@@ -22,7 +22,7 @@ function lines(a,draws){const marked=n=>n===0||draws.includes(n);const out=[];fo
 const fail=(status,error)=>{throw Object.assign(new Error(error),{status})};
 function clean(x,n=60){if(typeof x!=='string'||!x.trim()||x.trim().length>n)fail(400,'入力内容を確認してください');return x.trim()}
 const isAdmin=req=>{const t=(req.headers.cookie||'').match(/(?:^|; )bingo_admin=([a-f0-9]+)/)?.[1];return !!t&&(sessions.get(t)||0)>Date.now()};
-function view(e,participant,admin=false){return {code:e.code,name:e.name,theme:e.theme,status:e.status,maxNumber:MAX_NUMBER,drawCount:e.draws.length,draws:e.draws,players:e.players.length,winners:e.players.filter(p=>p.wonAt).map(p=>({id:p.id,name:p.name,wonAt:p.wonAt})),prizes:e.prizes.map(p=>({id:p.id,name:p.name,image:p.image,stock:p.stock,awards:p.awards})),lastAward:e.lastAward||null,revision:e.revision,me:participant?{id:participant.id,name:participant.name,card:participant.card,wonAt:participant.wonAt}:null,...(admin?{roster:e.players.map(p=>({id:p.id,name:p.name,wonAt:p.wonAt}))}:{})}}
+function view(e,participant,admin=false){return {code:e.code,name:e.name,theme:e.theme,status:e.status,maxNumber:MAX_NUMBER,drawCount:e.draws.length,draws:e.draws,players:e.players.length,winners:e.players.filter(p=>p.wonAt).map(p=>({id:p.id,name:p.name,wonAt:p.wonAt})),prizes:e.prizes.map(p=>({id:p.id,name:p.name,image:p.image?'/media/'+e.code+'/'+p.id+'/'+(p.photoVersion||'original'):'',stock:p.stock,awards:p.awards})),lastAward:e.lastAward||null,revision:e.revision,me:participant?{id:participant.id,name:participant.name,card:participant.card,wonAt:participant.wonAt}:null,...(admin?{roster:e.players.map(p=>({id:p.id,name:p.name,wonAt:p.wonAt}))}:{})}}
 const update=e=>{e.revision++;save()};
 function json(res,status,data,headers={}){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data))}
 async function body(req){let chunks=[],size=0;for await(const b of req){size+=b.length;if(size>2_000_000)fail(413,'画像またはデータが大きすぎます');chunks.push(b)}try{return JSON.parse(Buffer.concat(chunks).toString()||'{}')}catch{fail(400,'不正なJSON')}}
@@ -32,6 +32,14 @@ http.createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','SAMEORIGIN');res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'");
  try{
  const u=new URL(req.url,'http://localhost'),p=u.pathname,m=req.method,admin=isAdmin(req);
+ const media=p.match(/^\/media\/([A-F0-9]{8})\/([a-f0-9]{12})\/(original|[a-f0-9]{16})$/);
+ if(m==='GET'&&media){
+  const item=db.events[media[1]]?.prizes.find(x=>x.id===media[2]);
+  if(!item?.image||media[3] !== (item.photoVersion||'original'))fail(404,'画像が見つかりません');
+  const [meta,bytes]=item.image.split(',');
+  res.writeHead(200,{'Content-Type':meta.slice(5,-7),'Cache-Control':'private, max-age=86400, immutable'});
+  return res.end(Buffer.from(bytes,'base64'));
+ }
  if(m==='GET'&&files[p]){let f=files[p];res.writeHead(200,{'Content-Type':f.endsWith('.js')?'text/javascript; charset=utf-8':f.endsWith('.css')?'text/css; charset=utf-8':f.endsWith('.webp')?'image/webp':'text/html; charset=utf-8','Cache-Control':f.endsWith('.webp')?'public, max-age=86400':'no-cache'});return res.end(readFileSync(path.join(root,f)))}
  if(!p.startsWith('/api/'))fail(404,'見つかりません');
  if(m==='POST'&&req.headers['x-bingo-client']!=='1')fail(403,'リクエストが拒否されました');
@@ -69,7 +77,7 @@ http.createServer(async(req,res)=>{
   if(current&&stock<current.awards.length)fail(409,'数量を当選済み数より少なくできません');
   const image=data.image===undefined?(current?.image||''):data.image;
   if(typeof image!=='string'||(image&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image))||image.length>700000)fail(400,'画像はPNG/JPEG/WebP、約500KB以下');
-  if(current){Object.assign(current,{name,image,stock});if(e.lastAward?.prizeId===current.id)e.lastAward.prize=name}
+  if(current){if(current.image!==image)current.photoVersion=randomBytes(8).toString('hex');Object.assign(current,{name,image,stock});if(e.lastAward?.prizeId===current.id)e.lastAward.prize=name}
   else e.prizes.push({id:randomBytes(6).toString('hex'),name,image,stock,awards:[]})
  }
  if(action==='prize-delete'){

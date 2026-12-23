@@ -30,7 +30,14 @@ test('full bingo lifecycle and persistence',async()=>{
  r=await event('prize',{name:'Gift original',stock:2,image:png});assert.equal(r.status,200);const gift=r.data.prizes[0].id;
  assert.equal((await event('prize-edit',{prizeId:gift,name:'Gift',stock:1},false)).status,401);
  assert.equal((await event('prize-delete',{prizeId:gift},false)).status,401);
- r=await event('prize-edit',{prizeId:gift,name:'Gift',stock:1});assert.equal(r.status,200);assert.equal(r.data.prizes[0].name,'Gift');assert.equal(r.data.prizes[0].stock,1);assert.equal(r.data.prizes[0].image,png);
+ r=await event('prize-edit',{prizeId:gift,name:'Gift',stock:1});assert.equal(r.status,200);assert.equal(r.data.prizes[0].name,'Gift');assert.equal(r.data.prizes[0].stock,1);const url=r.data.prizes[0].image;
+ assert.ok(url.startsWith('/media/'));assert.ok(!JSON.stringify(r.data).includes('base64,'));
+ const photo=await fetch('http://127.0.0.1:'+port+url);
+ assert.equal(photo.headers.get('content-type'),'image/png');
+ assert.equal(Buffer.from(await photo.arrayBuffer()).toString('base64'),png.split(',')[1]);
+ r=await event('prize-edit',{prizeId:gift,name:'Gift',stock:1,image:png+'AAAA'});
+ assert.notEqual(r.data.prizes[0].image,url);
+ assert.equal((await fetch('http://127.0.0.1:'+port+url)).status,404);
  assert.equal((await event('prize-edit',{prizeId:gift,name:'Gift',stock:1,image:'https://bad.example'})).status,400);
  r=await event('prize-edit',{prizeId:gift,name:'Gift',stock:1,image:''});assert.equal(r.data.prizes[0].image,'');
  r=await event('prize',{name:'Other',stock:1});const other=r.data.prizes.find(p=>p.name==='Other').id;
