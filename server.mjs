@@ -27,11 +27,11 @@ const update=e=>{e.revision++;save()};
 function json(res,status,data,headers={}){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data))}
 async function body(req){let chunks=[],size=0;for await(const b of req){size+=b.length;if(size>2_000_000)fail(413,'画像またはデータが大きすぎます');chunks.push(b)}try{return JSON.parse(Buffer.concat(chunks).toString()||'{}')}catch{fail(400,'不正なJSON')}}
 const root=path.join(base,'public');
-const files={'/':'index.html','/admin':'index.html','/join':'index.html','/play':'index.html','/obs':'index.html','/app.js':'app.js','/style.css':'style.css','/theme-art.webp':'theme-art.webp','/cabinet.webp':'cabinet.webp'};
+const files={'/':'index.html','/admin':'index.html','/host':'index.html','/join':'index.html','/play':'index.html','/obs':'index.html','/app.js':'app.js','/style.css':'style.css','/theme-art.webp':'theme-art.webp','/cabinet.webp':'cabinet.webp'};
 http.createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','SAMEORIGIN');res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'");
  try{
- const u=new URL(req.url,'http://localhost'),p=u.pathname,m=req.method,admin=isAdmin(req);
+ const u=new URL(req.url,'http://localhost'),p=u.pathname,m=req.method,admin=!Object.hasOwn(req.headers,'x-event-host')&&isAdmin(req);
  const media=p.match(/^\/media\/([A-F0-9]{8})\/([a-f0-9]{12})\/(original|[a-f0-9]{16})$/);
  if(m==='GET'&&media){
   const item=db.events[media[1]]?.prizes.find(x=>x.id===media[2]);
@@ -53,17 +53,32 @@ http.createServer(async(req,res)=>{
  if(m==='POST'&&p==='/api/logout'){const t=(req.headers.cookie||'').match(/(?:^|; )bingo_admin=([a-f0-9]+)/)?.[1];sessions.delete(t);return json(res,200,{ok:true},{'Set-Cookie':'bingo_admin=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'})}
  if(m==='GET'&&p==='/api/events'){if(!admin)fail(401,'管理者ログインが必要です');return json(res,200,Object.values(db.events).map(e=>({code:e.code,name:e.name,theme:e.theme,status:e.status,players:e.players.length})))}
  if(m==='POST'&&p==='/api/events'){if(!admin)fail(401,'管理者ログインが必要です');let code;do{code=randomBytes(4).toString('hex').toUpperCase()}while(db.events[code]);const name=clean(data.name);const e={code,name,theme:themes.has(data.theme)?data.theme:'classic',status:'lobby',draws:[],players:[],prizes:[],revision:0};db.events[code]=e;save();return json(res,201,view(e,null,true))}
- const match=p.match(/^\/api\/event\/([A-F0-9]{8})\/(state|join|start|draw|finish|prize|prize-edit|prize-delete|award|theme)$/);if(!match)fail(404,'見つかりません');
+ const match=p.match(/^\/api\/event\/([A-F0-9]{8})\/(state|join|start|draw|finish|prize|prize-edit|prize-delete|award|theme|host-link)$/);if(!match)fail(404,'見つかりません');
  const e=db.events[match[1]],action=match[2];if(!e)fail(404,'大会コードが見つかりません');
+ if(action==='host-link'){
+  if(!admin)fail(403,'全体管理者のみ操作できます');
+  if(m==='GET')return json(res,200,{active:!!e.hostToken});
+  if(m!=='POST')fail(405,'メソッドが違います');
+  const mode=data.mode;
+  if(!['issue','copy','rotate','revoke'].includes(mode))fail(400,'操作が無効です');
+  if(mode==='copy'&&!e.hostToken)fail(409,'専用URLは無効です。再読み込みしてください');
+  if(mode==='revoke')delete e.hostToken;
+  else if(mode==='rotate'||!e.hostToken)e.hostToken=token();
+  if(mode!=='copy')save();
+  return json(res,200,{active:!!e.hostToken,token:e.hostToken});
+ }
+ const delegated=Object.hasOwn(req.headers,'x-event-host');
+ if(delegated&&(!e.hostToken||!equal(req.headers['x-event-host'],e.hostToken)))fail(403,'この主催者URLは無効です');
+ const operator=admin||delegated;
  const player=e.players.find(x=>x.token===req.headers['x-player-token']);
- if(m==='GET'&&action==='state'){if(u.searchParams.get('since')===String(e.revision))return json(res,200,{unchanged:true});return json(res,200,view(e,player,admin))}
+ if(m==='GET'&&action==='state'){if(u.searchParams.get('since')===String(e.revision))return json(res,200,{unchanged:true});return json(res,200,view(e,player,operator))}
  if(m!=='POST')fail(405,'メソッドが違います');
  if(action==='join'){
  if(e.status!=='lobby')fail(409,'受付は終了しました');if(player)return json(res,200,{token:player.token,state:view(e,player)});
  if(e.players.length>=500)fail(409,'参加上限に達しました');const name=clean(data.name,30);if(e.players.some(p=>p.name===name))fail(409,'同じ名前が使われています');
  const pl={id:randomBytes(6).toString('hex'),token:token(),name,card:newCard(),wonAt:null};e.players.push(pl);update(e);return json(res,201,{token:pl.token,state:view(e,pl)})
  }
- if(!admin)fail(401,'管理者ログインが必要です');
+ if(!operator)fail(401,'管理者ログインが必要です');
  if(action==='theme'){if(!themes.has(data.theme))fail(400,'テーマを選択してください');e.theme=data.theme}
  if(action==='start'){if(e.status!=='lobby')fail(409,'開始済みです');e.status='live'}
  if(action==='draw'){if(e.status!=='live')fail(409,'開催中のみ抽選できます');const remaining=Array.from({length:MAX_NUMBER},(_,i)=>i+1).filter(n=>!e.draws.includes(n));if(!remaining.length)fail(409,'全番号抽選済みです');e.draws.push(remaining[randomInt(remaining.length)]);for(const p of e.players)if(!p.wonAt&&lines(p.card,e.draws).includes(5))p.wonAt=e.draws.length}

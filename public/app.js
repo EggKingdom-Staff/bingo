@@ -1,9 +1,42 @@
-const app=document.querySelector('#app'), toast=document.querySelector('#toast'), params=new URLSearchParams(location.search), page=location.pathname;
+const app=document.querySelector('#app'), toast=document.querySelector('#toast'), params=new URLSearchParams(location.search), page=location.pathname==='/host'?'/admin':location.pathname;
 document.body.dataset.theme='classic';
 const motionReduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.body.classList.add(page.slice(1)||'home');
 let editingPrizeId='', selectedPrizeId='';
 let code=(params.get('code')||'').toUpperCase(), state=null, busy=false, polling=false, timer, noticeTimer, rolling=0;
+const delegated=location.pathname==='/host';
+const hostStorage='bingo-host-'+code;
+let hostToken='';
+if(delegated){
+ const supplied=location.hash.slice(1);
+ history.replaceState(null,'',location.pathname+location.search);
+ if(supplied)sessionStorage.setItem(hostStorage,supplied);
+ hostToken=sessionStorage.getItem(hostStorage)||'';
+ document.querySelector('header').hidden=true;
+}
+function endHost(message){
+ clearInterval(timer);hostToken='';sessionStorage.removeItem(hostStorage);
+ app.innerHTML='<div class="center panel"><h2>'+esc(message)+'</h2><p>再度操作するには、有効な主催者専用URLを開いてください。</p></div>';
+}
+function shareControls(active){
+ const box=document.querySelector('#host-share');
+ box.innerHTML='<div><h2>この大会の主催者URL</h2><small>リンクを知る人はこの大会の進行・終了・景品編集ができます。参加者には送らないでください。</small></div><div class="row">'+
+ (active?'<button data-share="copy">専用URLをコピー</button><button data-share="rotate">再発行</button><button class="danger" data-share="revoke">無効化</button>':'<button data-share="issue">専用URLを発行・コピー</button>')+'</div>';
+}
+document.addEventListener('click',async ev=>{
+ const mode=ev.target.closest('[data-share]')?.dataset.share;
+ if(!mode||delegated||busy)return;
+ if(['rotate','revoke'].includes(mode)&&!confirm('現在のURLと、そのURLで開いている主催者画面を無効にします。続けますか？'))return;
+ busy=true;
+ try{
+  const result=await api(endpoint('host-link'),{mode});
+  shareControls(result.active);
+  if(!result.token){notify('主催者URLを無効にしました');return}
+  const url=link('/host')+'#'+result.token;
+  try{await navigator.clipboard.writeText(url);notify('主催者専用URLをコピーしました')}
+  catch{window.prompt('主催者専用URLをコピーしてください',url)}
+ }catch(err){notify(err.message)}finally{busy=false}
+});
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const playerToken=()=>localStorage.getItem('bingo-player-'+code)||'';
 const themes=[
@@ -21,7 +54,7 @@ const themePicker=(selected='classic')=>'<fieldset class="theme-field"><legend>�
 function celebrate(title,subtitle){const layer=document.createElement('div');layer.className='celebration';layer.setAttribute('role','status');layer.innerHTML='<div class="confetti" aria-hidden="true">'+Array.from({length:24},(_,i)=>'<i class="confetti-'+i+'"></i>').join('')+'</div><div class="celebration-message"><b>'+esc(title)+'</b><span>'+esc(subtitle)+'</span></div>';document.body.append(layer);setTimeout(()=>layer.remove(),3000)}
 const statusText=s=>({lobby:'受付中',live:'開催中',finished:'終了'})[s]||s;
 function notify(msg){toast.textContent=msg;toast.style.display='block';clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>toast.style.display='none',3800)}
-async function api(url,data){const h={'X-Bingo-Client':'1','X-Player-Token':playerToken()};if(data!==undefined)h['Content-Type']='application/json';const r=await fetch(url,{method:data===undefined?'GET':'POST',cache:'no-store',headers:h,body:data===undefined?undefined:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Object.assign(new Error(j.error),{status:r.status});return j}
+async function api(url,data){const h={'X-Bingo-Client':'1','X-Player-Token':playerToken()};if(delegated)h['X-Event-Host']=hostToken;if(data!==undefined)h['Content-Type']='application/json';const r=await fetch(url,{credentials:delegated?'omit':'same-origin',method:data===undefined?'GET':'POST',cache:'no-store',headers:h,body:data===undefined?undefined:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Object.assign(new Error(j.error),{status:r.status});return j}
 const total=s=>Number(s.maxNumber)||99;
 const count=s=>s.draws.length;
 const endpoint=action=>'/api/event/'+code+'/'+action;
@@ -127,10 +160,10 @@ function showPrizeStage(s){
  const stage=document.createElement('section');
  stage.className='jackpot '+(a.effect==='rainbow'?'rainbow':'fire');
  stage.setAttribute('role','status');
- stage.innerHTML='<div class="aura" aria-hidden="true"></div><div class="cabinet"><div class="crown-light" aria-hidden="true"></div><div class="rim-lights" aria-hidden="true"></div><div class="emitter left" aria-hidden="true"></div><div class="emitter right" aria-hidden="true"></div><div class="lcd"><span>PRIZE DRAW</span><b>景品抽選</b></div><div class="drums">'+[0,1,2].map(reel).join('')+'</div><div class="handle"></div><div class="switches"><i></i><i></i><i></i></div><div class="rail"></div><div class="rail right"></div></div><div class="cutin" hidden></div><div class="receipt" hidden>'+image(prize)+'<div><b>'+esc(a.winner)+' さん</b><span>'+esc(a.prize)+'</span></div></div>';
+ stage.innerHTML='<div class="aura" aria-hidden="true"></div><div class="cabinet"><div class="crown-light" aria-hidden="true"></div><div class="rim-lights" aria-hidden="true"></div><div class="emitter left" aria-hidden="true"></div><div class="emitter right" aria-hidden="true"></div><div class="lcd"><span>PRIZE DRAW</span><b>景品抽選</b></div><div class="drums">'+[0,1,2].map(reel).join('')+'</div><div class="handle"></div><div class="switches"><i></i><i></i><i></i></div><div class="rail"></div><div class="rail right"></div></div><div class="receipt" hidden>'+image(prize)+'<div><b>'+esc(a.winner)+' さん</b><span>'+esc(a.prize)+'</span></div></div>';
  document.querySelector('.jackpot')?.remove();
  document.body.append(stage);app.inert=true;
- const get=q=>stage.querySelector(q),lcd=get('.lcd b'),sub=get('.lcd span'),cut=get('.cutin');
+ const get=q=>stage.querySelector(q),lcd=get('.lcd b'),sub=get('.lcd span');
  const drums=stage.querySelectorAll('.cylinder'),buttons=stage.querySelectorAll('.switches i');
  function at(ms,fn){
   if(ms<=elapsed)fn();
@@ -168,20 +201,19 @@ function showPrizeStage(s){
   });
   at(stops[0],()=>{stop(0);stage.classList.add('first-lock');lcd.textContent='1st STOP'});
   at(stops[1],()=>{stop(1);lcd.textContent='REACH';sub.textContent='リーチ';stage.classList.add('reach')});
-  at(5280,()=>{stage.classList.add('overdrive');cut.textContent=a.effect==='rainbow'?'超激熱':'激熱';cut.hidden=false});
-  at(6550,()=>{stage.classList.remove('overdrive');cut.hidden=true;sub.textContent='FINAL REEL';lcd.textContent='最後の１本'});
+  at(5800,()=>{sub.textContent='FINAL REEL';lcd.textContent='最後の１本'});
   at(7450,()=>{stage.classList.add('focus-reel');lcd.textContent='…'});
  }else stage.classList.add('still');
  at(Math.min(stops[2],life-3400),()=>{
-  [0,1,2].forEach(stop);stage.classList.remove('focus-reel');stage.classList.add('win');cut.hidden=true;
+  [0,1,2].forEach(stop);stage.classList.remove('focus-reel');stage.classList.add('win');
   lcd.textContent=a.winner;sub.textContent='当選おめでとう！';
  });
  at(Math.min(8940,life-3000),()=>{get('.receipt').hidden=false;stage.classList.add('paid')});
  if(!reduced)at(life-450,()=>stage.classList.add('outro'));
  at(life,()=>{stage.remove();app.inert=false});
 }
-function accept(s){if(state&&s.revision<state.revision)return;if(state?.revision===s.revision&&!!state.me===!!s.me&&count(state)===count(s)&&total(state)===total(s))return;const old=state;render(s,old);state=s}
-async function poll(){if(busy||polling)return;polling=true;try{const s=await api(endpoint('state')+(state?'?since='+state.revision:''));if(!s.unchanged)accept(s)}catch(e){if(!state){const target=page==='/admin'?document.querySelector('#dynamic'):app;if(target)target.innerHTML='<div class="center panel"><h2>'+esc(e.message)+'</h2><span class="muted">再接続しています</span></div>'}else notify('接続を再試行しています')}finally{polling=false}}
+function accept(s){if(delegated&&!hostToken)return;if(state&&s.revision<state.revision)return;if(state?.revision===s.revision&&!!state.me===!!s.me&&count(state)===count(s)&&total(state)===total(s))return;const old=state;render(s,old);state=s}
+async function poll(){if(busy||polling)return;polling=true;try{const s=await api(endpoint('state')+(state?'?since='+state.revision:''));if(!s.unchanged)accept(s)}catch(e){if(delegated&&[403,404].includes(e.status)){endHost(e.message);return}if(!state){const target=page==='/admin'?document.querySelector('#dynamic'):app;if(target)target.innerHTML='<div class="center panel"><h2>'+esc(e.message)+'</h2><span class="muted">再接続しています</span></div>'}else notify('接続を再試行しています')}finally{polling=false}}
 function begin(){
  if(!navigator.connection?.saveData){const cabinet=new Image();cabinet.src='/cabinet.webp'}
 
@@ -193,11 +225,23 @@ async function adminHome(){
  try{const items=await api('/api/events');app.innerHTML='<div class="top"><h1>大会管理</h1>'+btn('logout','ログアウト')+'</div><div class="columns"><div class="panel creation"><h2>新規大会</h2><form id="create"><label>大会名<input name="name" maxlength="60" required placeholder="例　EGK 忘年会"></label>'+themePicker()+'<button class="primary">大会を作成</button></form></div><div class="panel"><h2>大会一覧</h2><div class="list">'+(items.length?items.map(s=>'<a class="item" href="/admin?code='+s.code+'"><strong class="item-name">'+esc(s.name)+'</strong><small>'+themeName(s.theme)+' / '+statusText(s.status)+' / '+s.players+'人</small></a>').join(''):'<div class="empty">大会がありません</div>')+'</div></div></div>'}
  catch(e){app.innerHTML='<div class="center panel"><div class="cover" aria-hidden="true"></div><h1>主催者ログイン</h1><form id="login"><label>管理キー<input name="key" type="password" autocomplete="current-password" required></label><button class="primary">ログイン</button></form></div>'}
 }
-async function adminEvent(){try{await api('/api/events');app.innerHTML='<div class="between"><a class="muted" href="/admin">← 大会一覧</a>'+btn('logout','ログアウト')+'</div><div class="panel"><div class="between"><span class="event-code">'+code+'</span><div class="row"><button data-copy="join">参加URLをコピー</button><button data-copy="obs">OBS URLをコピー</button><a class="primary" href="/obs?code='+code+'" target="_blank" rel="noopener">配信画面</a></div></div></div><div id="dynamic"></div><div class="panel theme-settings"><h2>イベントテーマ変更</h2><form id="theme"><div id="theme-area"></div><button class="primary">テーマを適用</button></form></div><section class="panel" id="prize-management"><h2>景品管理</h2><div class="two prize-management-columns"><div><h3>登録済み景品</h3><div id="prize-manager" class="stack"></div></div><div class="prize-editor"><h3 id="prize-form-title">景品を追加</h3><form id="prize"><label>景品名<input name="name" maxlength="60" required></label><label>総数量（当選済みを含む）<input name="stock" type="number" min="1" max="500" value="1" required></label><small id="prize-availability"></small><label>景品写真（任意）<input name="image" type="file" accept="image/png,image/jpeg,image/webp"></label><div id="prize-current-image" class="prize-current-image"></div><label id="prize-remove-wrap" class="check-row" hidden><input type="checkbox" name="removeImage">現在の写真を削除する</label><div class="row"><button id="prize-submit" class="primary">景品を追加</button><button id="prize-cancel" type="button" data-prize-cancel="1" hidden>編集を中止</button></div></form></div></div></section>';begin()}catch{location.href='/admin'}}
+async function adminEvent(){
+ if(!/^[A-F0-9]{8}$/.test(code)||(delegated&&!/^[a-f0-9]{48}$/.test(hostToken))){app.innerHTML='<div class="center panel">URLが無効です。リンク全体を開いてください。</div>';return}
+ try{
+ const access=delegated?await api(endpoint('state')):await api(endpoint('host-link'));
+ const bar=delegated?'<span>この大会の主催者</span>'+btn('leave-host','退出'):'<a class="muted" href="/admin">← 大会一覧</a>'+btn('logout','ログアウト');
+ app.innerHTML='<div class="between">'+bar+'</div>'+ (delegated?'':'<section class="panel" id="host-share"></section>')+'<div class="panel"><div class="between"><span class="event-code">'+code+'</span><div class="row"><button data-copy="join">参加URLをコピー</button><button data-copy="obs">OBS URLをコピー</button><a class="primary" href="/obs?code='+code+'" target="_blank" rel="noopener">配信画面</a></div></div></div><div id="dynamic"></div><div class="panel theme-settings"><h2>イベントテーマ変更</h2><form id="theme"><div id="theme-area"></div><button class="primary">テーマを適用</button></form></div><section class="panel" id="prize-management"><h2>景品管理</h2><div class="two prize-management-columns"><div><h3>登録済み景品</h3><div id="prize-manager" class="stack"></div></div><div class="prize-editor"><h3 id="prize-form-title">景品を追加</h3><form id="prize"><label>景品名<input name="name" maxlength="60" required></label><label>総数量（当選済みを含む）<input name="stock" type="number" min="1" max="500" value="1" required></label><small id="prize-availability"></small><label>景品写真（任意）<input name="image" type="file" accept="image/png,image/jpeg,image/webp"></label><div id="prize-current-image" class="prize-current-image"></div><label id="prize-remove-wrap" class="check-row" hidden><input type="checkbox" name="removeImage">現在の写真を削除する</label><div class="row"><button id="prize-submit" class="primary">景品を追加</button><button id="prize-cancel" type="button" data-prize-cancel="1" hidden>編集を中止</button></div></form></div></div></section>';
+ if(delegated)accept(access);else shareControls(access.active);
+ begin()
+ }catch(err){
+  if(delegated){if(err.status===403)return endHost(err.message);app.textContent=err.message;return}
+  if(err.status===403)location.href='/admin';else app.textContent=err.message
+ }
+}
 function readImage(f){return new Promise((ok,no)=>{if(!f?.size)return ok('');if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>500000)return no(new Error('画像はPNG/JPEG/WebP、500KB以下にしてください'));const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)})}
 document.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const f=e.target,d=new FormData(f),button=f.querySelector('button');busy=true;if(button)button.disabled=true;try{if(f.id==='login'){await api('/api/login',{key:d.get('key')});await adminHome()}if(f.id==='create'){const s=await api('/api/events',{name:d.get('name'),theme:d.get('theme')});location.href='/admin?code='+s.code}if(f.id==='join'){code=String(d.get('code')).trim().toUpperCase();if(!/^[A-F0-9]{8}$/.test(code))throw new Error('8桁の大会コードを入力してください');const token=playerToken();if(token){const s=await api(endpoint('state'));if(s.me){location.href='/play?code='+code;return}}const r=await api(endpoint('join'),{name:d.get('name')});localStorage.setItem('bingo-player-'+code,r.token);location.href='/play?code='+code}if(f.id==='theme'){accept(await api(endpoint('theme'),{theme:d.get('theme')}));notify('テーマを変更しました')}if(f.id==='prize'){const mode=editingPrizeId?'prize-edit':'prize';const payload={name:d.get('name'),stock:Number(d.get('stock'))};if(editingPrizeId)payload.prizeId=editingPrizeId;const file=d.get('image');if(file?.size&&d.get('removeImage'))throw new Error('写真の差し替えと削除は同時に選択できません');if(file?.size)payload.image=await readImage(file);else if(d.get('removeImage'))payload.image='';accept(await api(endpoint(mode),payload));editPrize();notify(mode==='prize-edit'?'景品を更新しました':'景品を登録しました')}}catch(err){notify(err.message)}finally{busy=false;if(button)button.disabled=false}});
 document.addEventListener('change',e=>{if(e.target.id==='award-prize'){selectedPrizeId=e.target.value;const button=document.querySelector('[data-action=award]');if(button&&state)button.disabled=!canAward(state)}});
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.prizeCancel){if(!busy)editPrize();return}if(b.dataset.prizeEdit){if(!busy){const p=state?.prizes.find(p=>p.id===b.dataset.prizeEdit);if(p)editPrize(p,true)}return}if(b.dataset.prizeDelete){if(busy)return;const p=state?.prizes.find(p=>p.id===b.dataset.prizeDelete);if(!p||!confirm('「'+p.name+'」を削除しますか？'))return;busy=true;b.disabled=true;try{accept(await api(endpoint('prize-delete'),{prizeId:p.id}));notify('景品を削除しました')}catch(err){notify(err.message)}finally{busy=false;b.disabled=false}return}if(b.dataset.copy){const url=link('/'+b.dataset.copy);try{await navigator.clipboard.writeText(url);notify('URLをコピーしました')}catch{window.prompt('URLをコピーしてください',url)}return}const action=b.dataset.action;if(!action||busy)return;if(action==='start'&&!confirm('参加受付を締め切って開始しますか？'))return;if(action==='finish'&&!confirm('大会を終了しますか？ 数字抽選は再開できません。'))return;busy=true;b.disabled=true;try{if(action==='logout'){await api('/api/logout',{});location.href='/admin';return}accept(await api(endpoint(action),action==='award'?{prizeId:selectedPrizeId}:{}));if(action==='draw')await new Promise(r=>setTimeout(r,2100))}catch(err){notify(err.message)}finally{busy=false;b.disabled=false}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.prizeCancel){if(!busy)editPrize();return}if(b.dataset.prizeEdit){if(!busy){const p=state?.prizes.find(p=>p.id===b.dataset.prizeEdit);if(p)editPrize(p,true)}return}if(b.dataset.prizeDelete){if(busy)return;const p=state?.prizes.find(p=>p.id===b.dataset.prizeDelete);if(!p||!confirm('「'+p.name+'」を削除しますか？'))return;busy=true;b.disabled=true;try{accept(await api(endpoint('prize-delete'),{prizeId:p.id}));notify('景品を削除しました')}catch(err){notify(err.message)}finally{busy=false;b.disabled=false}return}if(b.dataset.copy){const url=link('/'+b.dataset.copy);try{await navigator.clipboard.writeText(url);notify('URLをコピーしました')}catch{window.prompt('URLをコピーしてください',url)}return}const action=b.dataset.action;if(action==='leave-host'){endHost('退出しました');return}if(!action||busy)return;if(action==='start'&&!confirm('参加受付を締め切って開始しますか？'))return;if(action==='finish'&&!confirm('大会を終了しますか？ 数字抽選は再開できません。'))return;busy=true;b.disabled=true;try{if(action==='logout'){await api('/api/logout',{});location.href='/admin';return}accept(await api(endpoint(action),action==='award'?{prizeId:selectedPrizeId}:{}));if(action==='draw')await new Promise(r=>setTimeout(r,2100))}catch(err){notify(err.message)}finally{busy=false;b.disabled=false}});
 if(page==='/join'&&/^[A-F0-9]{8}$/.test(code)){
  api(endpoint('state')).then(s=>{
   if(s.me){location.replace('/play?code='+code);return}
@@ -207,5 +251,5 @@ if(page==='/join'&&/^[A-F0-9]{8}$/.test(code)){
 }
 if(page==='/'){app.innerHTML='<section class="hero"><div class="hero-art" aria-hidden="true"></div><span class="label">EGG KINGDOM</span><h1><span>BINGO</span></h1><p>大会コードを入力して、あなたのカードを受け取ろう。</p><div class="row"><a class="primary" href="/join">ビンゴに参加</a><a class="primary secondary" href="/admin">主催者画面</a></div></section>'}
 else if(page==='/join'){app.innerHTML='<div class="center panel"><div class="cover" aria-hidden="true"></div><h1>ビンゴに参加</h1><form id="join"><label>大会コード<input name="code" maxlength="8" required value="'+esc(code)+'" placeholder="A1B2C3D4"></label><label>表示名<input name="name" maxlength="30" required placeholder="表示名"></label><button class="primary">参加する</button></form><small>同じブラウザでは発行済みカードを再利用できます。</small></div>'}
-else if(page==='/admin'){code?adminEvent():adminHome()}
+else if(page==='/admin'){(code||delegated)?adminEvent():adminHome()}
 else if(page==='/play'||page==='/obs'){if(page==='/play')document.body.classList.add('play');if(page==='/obs')document.body.classList.add('obs');if(/^[A-F0-9]{8}$/.test(code))begin();else app.innerHTML='<div class="center panel"><h2>大会コードが必要です</h2><a href="/join">参加画面へ</a></div>'}

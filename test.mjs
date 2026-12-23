@@ -11,7 +11,7 @@ test('full bingo lifecycle and persistence',async()=>{
  let child,cookie='',token='',code;
  async function boot(){child=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:String(port),HOST:'127.0.0.1',DATA_DIR:dir,ADMIN_KEY:'test-key-123456789012345'},stdio:['ignore','pipe','inherit']});await new Promise((r,j)=>{child.stdout.once('data',r);child.once('exit',()=>j(new Error('server exited')))});}
  async function stop(){if(!child||child.exitCode!==null)return;await new Promise(r=>{child.once('exit',r);child.kill()})}
- async function call(p,data,admin=false,player=false){const h={'X-Bingo-Client':'1'};if(admin)h.Cookie=cookie;if(player)h['X-Player-Token']=token;if(data!==undefined)h['Content-Type']='application/json';const response=await fetch('http://127.0.0.1:'+port+p,{method:data===undefined?'GET':'POST',headers:h,body:data===undefined?undefined:JSON.stringify(data)});return {status:response.status,data:await response.json(),cookie:response.headers.get('set-cookie')}}
+ async function call(p,data,admin=false,player=false){const h={'X-Bingo-Client':'1'};if(typeof admin==='string')h['X-Event-Host']=admin;else if(admin)h.Cookie=cookie;if(player)h['X-Player-Token']=token;if(data!==undefined)h['Content-Type']='application/json';const response=await fetch('http://127.0.0.1:'+port+p,{method:data===undefined?'GET':'POST',headers:h,body:data===undefined?undefined:JSON.stringify(data)});return {status:response.status,data:await response.json(),cookie:response.headers.get('set-cookie')}}
  const event=(a,d,admin=true,player=false)=>call('/api/event/'+code+'/'+a,d,admin,player);
  try{
  await boot();const cabinet=await fetch('http://127.0.0.1:'+port+'/cabinet.webp');assert.equal(cabinet.headers.get('content-type'),'image/webp');assert.equal(Buffer.from(await cabinet.arrayBuffer()).toString('ascii',8,12),'WEBP');const art=await fetch('http://127.0.0.1:'+port+'/theme-art.webp');assert.equal(art.status,200);assert.equal(art.headers.get('content-type'),'image/webp');assert.ok((await art.arrayBuffer()).byteLength>1000);assert.equal((await call('/api/events')).status,401);
@@ -76,5 +76,34 @@ test('full bingo lifecycle and persistence',async()=>{
  assert.deepEqual((await event('state',undefined,false)).data.lastAward,a);
  assert.equal(result.prizes.flatMap(p=>p.awards).length,1);
  assert.equal(result.prizes.find(p=>p.id===a.prizeId).awards[0].name,a.winner);
+ const originalCode=code;
+ code=(await call('/api/events',{name:'Private host test'},true)).data.code;
+ const share=mode=>event('host-link',{mode});
+ const host=(await share('issue')).data.token;
+ assert.match(host,/^[a-f0-9]{48}$/);
+ assert.equal((await share('copy')).data.token,host);
+ assert.equal((await call('/api/events',undefined,host)).status,401);
+ assert.equal((await call('/api/events',{name:'Denied'},host)).status,401);
+ assert.equal((await event('host-link',{mode:'rotate'},host)).status,403);
+ assert.equal((await event('host-link',undefined,false)).status,403);
+ assert.equal((await call('/api/event/'+originalCode+'/draw',{},host)).status,403);
+ assert.equal((await call('/api/event/'+originalCode+'/state',undefined,host)).status,403);
+ assert.equal((await event('prize',{name:'Special',stock:1},host)).status,200);
+ assert.equal((await event('start',{},host)).status,200);
+ assert.equal((await event('draw',{},host)).data.drawCount,1);
+ assert.ok((await event('state',undefined,host)).data.roster);
+ assert.ok(!JSON.stringify((await event('state',undefined,false)).data).includes(host));
+ await stop();await boot();
+ assert.equal((await event('state',undefined,host)).status,200);
+ cookie=(await call('/api/login',{key:'test-key-123456789012345'})).cookie.split(';')[0];
+ const replacement=(await share('rotate')).data.token;
+ assert.notEqual(host,replacement);
+ assert.equal((await event('state?since=3',undefined,host)).status,403);
+ assert.equal((await event('draw',{},host)).status,403);
+ assert.equal((await event('draw',{},replacement)).data.drawCount,2);
+ assert.equal((await share('revoke')).data.active,false);
+ assert.equal((await event('finish',{},replacement)).status,403);
+ assert.equal((await event('finish',{})).status,200);
+ assert.equal((await share('copy')).status,409);
  }finally{await stop();rmSync(dir,{recursive:true,force:true})}
 });
