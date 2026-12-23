@@ -126,13 +126,11 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;min-height:100svh;color:var(--fg);background:linear-gradient(155deg,color-mix(in srgb,var(--stage) 65%,#101114),#0c0d0f 74%);font-variant-numeric:tabular-nums}
 a{color:inherit;text-decoration:none}
-header,nav,.brand,.row,.between,.top,.item{display:flex;align-items:center;gap:12px}
+header,nav,.row,.between,.top,.item{display:flex;align-items:center;gap:12px}
 header,.between,.top,.item{justify-content:space-between}
 header{height:68px;padding:0 max(5vw,calc((100vw - 1376px)/2));border-bottom:1px solid #ffffff18;background:#0d0e10}
-.brand{font:600 18px var(--serif);letter-spacing:.08em;gap:7px}
-.logo{font:italic 24px var(--serif);color:var(--accent);border:1px solid currentColor;width:32px;height:36px;display:grid;place-items:center;margin-right:5px}
-.brand-light,.status,.won,.label,.draw-ordinal,.letter,.event-code{color:var(--accent)}
-nav{gap:26px;font-size:13px;color:#ccc8c1}
+.status,.won,.label,.draw-ordinal,.letter,.event-code{color:var(--accent)}
+nav{margin-left:auto;gap:26px;font-size:13px;color:#ccc8c1}
 nav a:hover,a.muted:hover{color:var(--accent)}
 main{max-width:1440px;margin:auto;padding:28px 32px 64px}
 h1,h2,h3,p{margin:0;overflow-wrap:anywhere}
@@ -223,7 +221,7 @@ a.item:hover{color:var(--accent)}
 .obs .slot>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .obs .draw-count strong{font-size:3.4vh}
 @media(max-width:850px){
- header{height:58px;padding:0 14px}nav{gap:14px}.brand{font-size:15px}
+ header{height:58px;padding:0 14px}nav{gap:14px}
  main{padding:16px 12px 44px}.panel{padding:15px}.cover{margin:-15px -15px 0}
  .columns,.two{grid-template-columns:1fr}.row{gap:6px}.panel>.between{flex-wrap:wrap}
  .hero{min-height:75svh;padding:30px 20px;align-content:start;gap:18px}
