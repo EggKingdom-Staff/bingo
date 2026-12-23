@@ -23,20 +23,20 @@ test('full bingo lifecycle and persistence',async()=>{
  for(const theme of ['party','afterparty','yearend','newyear','social','birthday','classic','christmas']){r=await event('theme',{theme});assert.equal(r.status,200);assert.equal(r.data.theme,theme)}
  r=await event('theme',{theme:'afterparty'});assert.equal(r.data.theme,'afterparty');
  r=await event('join',{name:'Player'},false);assert.equal(r.status,201);token=r.data.token;
- const card=r.data.state.me.card;assert.equal(card.length,25);assert.equal(card[12],0);assert.equal(new Set(card).size,25);
+ const card=r.data.state.me.card;assert.equal(card.length,25);assert.equal(card[12],0);assert.equal(new Set(card).size,25);for(let i=0;i<25;i++){if(i===12)continue;const col=i%5;assert.ok(card[i]>=col*20+1&&card[i]<=Math.min(99,(col+1)*20))}
  assert.equal((await event('join',{name:'Player'},false)).status,409);
  assert.equal((await event('draw',{},false)).status,401);
  assert.equal((await event('prize',{name:'Gift',stock:1})).status,200);
  assert.equal((await event('start',{})).status,200);
  assert.equal((await event('join',{name:'Late'},false)).status,409);
- for(let i=0;i<75;i++){r=await event('draw',{});assert.equal(r.status,200);assert.equal(new Set(r.data.draws).size,i+1)}
- assert.equal(r.data.winners.length,1);
+ for(let i=0;i<99;i++){r=await event('draw',{});assert.equal(r.status,200);assert.equal(new Set(r.data.draws).size,i+1);assert.equal(r.data.drawCount,i+1);assert.equal(r.data.maxNumber,99);assert.equal((await event('state',undefined,false,true)).data.drawCount,i+1)}
+ assert.equal(r.data.winners.length,1);assert.deepEqual([...r.data.draws].sort((a,b)=>a-b),Array.from({length:99},(_,i)=>i+1));
  assert.equal((await event('draw',{})).status,409);
  r=await event('award',{});assert.equal(r.status,200);assert.equal(r.data.lastAward.winner,'Player');
  assert.equal((await event('award',{})).status,409);
  assert.equal((await event('finish',{})).status,200);
  await stop();await boot();
- r=await event('state',undefined,false,true);assert.equal(r.data.status,'finished');assert.equal(r.data.theme,'afterparty');assert.equal(r.data.me.card.length,25);assert.equal(r.data.draws.length,75);assert.equal(r.data.lastAward.prize,'Gift');
+ r=await event('state',undefined,false,true);assert.equal(r.data.status,'finished');assert.equal(r.data.theme,'afterparty');assert.equal(r.data.me.card.length,25);assert.equal(r.data.draws.length,99);assert.equal(r.data.lastAward.prize,'Gift');
  const pub=await event('state',undefined,false,false);assert.equal(pub.data.me,null);assert.equal(pub.data.roster,undefined);assert.ok(!JSON.stringify(pub.data).includes(token));
  }finally{await stop();rmSync(dir,{recursive:true,force:true})}
 });

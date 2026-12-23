@@ -110,3 +110,39 @@ body[data-theme] .draw-panel .ball{text-shadow:0 3px 0 #0008,0 0 22px #0009}
 .obs .event-art{width:min(65%,36vw)}
 .obs .draw-panel:before{opacity:.45}
 @media(max-width:760px){.event-top{padding:12px;min-height:100px}.event-art{width:90%;opacity:.55}.event-top .row{padding:5px 8px;gap:8px}.hero{min-height:460px;padding:28px 18px;align-content:start}.hero-art{width:140%;top:auto;bottom:0;transform:none;mask-image:linear-gradient(180deg,transparent 0%,#000 40%)}.hero:after{background:linear-gradient(180deg,#111215 0%,#11121522 85%)}}
+
+/* 99-number party stage and live progress indicator. */
+.draw-count{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:12px;row-gap:3px;min-width:108px}
+.draw-count>span{font-size:11px;letter-spacing:.04em;color:var(--muted)}
+.draw-count strong{font-size:24px;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--accent);white-space:nowrap}
+.draw-count strong small{font-size:14px;letter-spacing:0;color:var(--fg);font-weight:500}
+.draw-count progress{width:100%;height:4px;grid-column:1/-1;appearance:none;border:0;background:#ffffff26;overflow:hidden;border-radius:2px;accent-color:var(--accent)}
+.draw-count progress::-webkit-progress-bar{background:#ffffff26}
+.draw-count progress::-webkit-progress-value{background:var(--accent);transition:width .3s ease}
+.draw-count progress::-moz-progress-bar{background:var(--accent)}
+.draw-ordinal{font-size:12px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.numbers{grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}
+.number{font-variant-numeric:tabular-nums}
+body[data-theme]{position:relative;isolation:isolate}
+body[data-theme]::before{content:"";position:fixed;inset:0 0 auto auto;width:max(100vw,200vh);aspect-ratio:2/1;z-index:-2;pointer-events:none;background-image:url('/theme-art.webp');background-size:200% 400%;background-position:var(--art-position);background-repeat:no-repeat;opacity:.68}
+body[data-theme]::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,var(--bg) 0%,#0808119c 65%,#08081135 100%),linear-gradient(0deg,var(--bg) 0%,transparent 75%)}
+body[data-theme] .panel{background:color-mix(in srgb,var(--panel) 92%,transparent);border-color:color-mix(in srgb,var(--accent) 26%,var(--line))}
+body[data-theme] .event-top{background:color-mix(in srgb,var(--stage) 80%,transparent);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));border-bottom:3px solid var(--accent);min-height:145px}
+body[data-theme] .event-art{width:min(75%,650px);opacity:1}
+body[data-theme] .event-top h1{font-weight:900;letter-spacing:-.04em}
+body[data-theme] .event-top .row{border-color:color-mix(in srgb,var(--accent) 50%,transparent);padding:10px 14px}
+body[data-theme] .draw-panel{border:1px solid color-mix(in srgb,var(--accent) 65%,var(--line));border-top:3px solid var(--accent);background:color-mix(in srgb,var(--stage) 90%,transparent)}
+body[data-theme] .draw-panel:before{opacity:.65!important;mask-image:linear-gradient(170deg,transparent 0%,#000 65%)}
+body[data-theme] .draw-panel .ball{font-weight:950;text-shadow:0 3px 0 #0008,0 0 30px #000c}
+body[data-theme] .number.hit{box-shadow:inset 0 -2px 0 #0003}
+body[data-theme] .number.last{outline:2px solid #fff;outline-offset:-3px;box-shadow:0 0 10px var(--accent)}
+body.obs[data-theme]::before{opacity:1}
+body.obs[data-theme]::after{background:linear-gradient(90deg,#080911d9 0%,#0808118a 80%),linear-gradient(0deg,var(--bg),transparent 65%)}
+body.obs[data-theme] .event-top{min-height:0}
+body.obs[data-theme] .event-art{width:min(60%,38vw)}
+.obs .numbers{grid-template-columns:repeat(11,minmax(0,1fr));gap:5px}
+.obs .number{height:clamp(18px,4.1vh,48px);aspect-ratio:auto;font-size:clamp(13px,2.2vh,27px)}
+.obs .ball{font-size:min(25vw,29vh)}
+.obs .draw-count strong{font-size:clamp(24px,3.7vh,44px)}
+.obs .draw-count strong small{font-size:clamp(14px,2vh,22px)}
+@media(max-width:760px){body[data-theme] .event-top{min-height:112px}body[data-theme] .event-art{width:95%}body[data-theme] .event-top .row{padding:6px 8px}body[data-theme]::before{width:215vw;opacity:.45}.numbers{gap:3px}.number{font-size:11px}.draw-count strong{font-size:19px}.draw-count strong small{font-size:12px}}
