@@ -88,6 +88,7 @@ function render(s,old){
  }
  if(s.lastAward&&old?.lastAward?.serial!==s.lastAward.serial)showPrizeStage(s);
 }
+// All screens replay one server-selected prize. Timings are offsets from startsAt.
 function showPrizeStage(s){
  const a=s.lastAward;
  if(!a?.startsAt||a.endsAt<=s.serverNow)return;
@@ -95,37 +96,69 @@ function showPrizeStage(s){
  if(!prize)return;
  const reduced=motionReduced(),elapsed=s.serverNow-a.startsAt,life=a.endsAt-a.startsAt;
  const pool=s.prizes.filter(p=>p.id===prize.id||(a.mode==='random'&&p.stock>p.awards.length));
- const face=p=>'<div class="symbol">'+(image(p)||'<b>✦</b>')+'<span>'+esc(p.name)+'</span></div>';
- const reel=i=>{
-  const symbols=Array.from({length:5},(_,n)=>face(pool[(a.serial+i+n)%pool.length]));
-  return '<div class="reel"><div class="strip">'+symbols.join('')+symbols[0]+'</div><div class="locked">'+face(prize)+'</div></div>'
- };
+ const symbols=['7','★','BAR','♛'];
+ function reel(i){
+  const faces=Array.from({length:8},(_,n)=>{
+   const item=n===0?prize:pool[(a.serial+i+n)%pool.length];
+   const content=n%2?'<em>'+symbols[((n-1)/2+i)%4]+'</em>':image(item)||'<strong>'+esc(item.name)+'</strong>';
+   return '<div class="facet">'+content+'</div>';
+  });
+  return '<div class="drum"><div class="cylinder">'+faces.join('')+'</div></div>';
+ }
  const stage=document.createElement('section');
  stage.className='jackpot '+(a.effect==='rainbow'?'rainbow':'fire');
  stage.setAttribute('role','status');
- stage.innerHTML='<div class="machine"><div class="marquee">景品抽選</div><div class="reels">'+[0,1,2].map(reel).join('')+'</div><div class="payline"></div><div class="payout" hidden><strong>'+esc(a.winner)+' さん</strong><span>'+esc(a.prize)+'</span></div></div><div class="cutin" hidden></div>';
+ stage.innerHTML='<div class="cabinet"><div class="lcd"><span>PRIZE DRAW</span><b>景品抽選</b></div><div class="drums">'+[0,1,2].map(reel).join('')+'</div><div class="handle"></div><div class="switches"><i></i><i></i><i></i></div><div class="rail"></div><div class="rail right"></div></div><div class="cutin" hidden></div><div class="receipt" hidden>'+image(prize)+'<div><b>'+esc(a.winner)+' さん</b><span>'+esc(a.prize)+'</span></div></div>';
  document.querySelector('.jackpot')?.remove();
- document.body.append(stage);
- app.inert=true;
- const reels=stage.querySelectorAll('.reel'),label=stage.querySelector('.marquee'),cut=stage.querySelector('.cutin');
- const at=(ms,fn)=>{if(ms<=elapsed)fn();else setTimeout(()=>{if(stage.isConnected)fn()},ms-elapsed)};
- const stop=i=>reels[i].classList.add('stopped');
+ document.body.append(stage);app.inert=true;
+ const get=q=>stage.querySelector(q),lcd=get('.lcd b'),sub=get('.lcd span'),cut=get('.cutin');
+ const drums=stage.querySelectorAll('.cylinder'),buttons=stage.querySelectorAll('.switches i');
+ function at(ms,fn){
+  if(ms<=elapsed)fn();
+  else setTimeout(()=>{if(stage.isConnected)fn()},ms-elapsed);
+ }
+ function stop(i){
+  buttons[i].classList.add('pressed');
+  drums[i].parentElement.classList.add('landed');
+ }
+ const stops=[3150,4500,8120];
  if(!reduced){
-  at(0,()=>label.textContent='SPIN');
-  at(1550,()=>stop(0));
-  at(2460,()=>{stop(1);label.textContent='REACH';stage.classList.add('reach')});
-  at(2900,()=>{cut.hidden=false;cut.textContent=a.effect==='rainbow'?'超激熱':'激熱'});
-  at(4050,()=>{cut.hidden=true;stage.classList.add('slow')});
+  at(0,()=>{stage.classList.add('lit');lcd.textContent='READY'});
+  at(650,()=>get('.handle').classList.add('pull'));
+  at(1050,()=>{
+   lcd.textContent='SPIN';sub.textContent='景品抽選';
+   drums.forEach((drum,i)=>{
+    const duration=stops[i]-1050;
+    if(elapsed>=stops[i]||!drum.animate)return;
+    const turns=[5,8,15][i];
+    const animation=drum.animate([
+     {transform:'rotateX(-135deg)',offset:0,easing:'ease-in'},
+     {transform:'rotateX(0deg)',offset:180/duration},
+     {transform:'rotateX('+((turns-1)*360)+'deg)',offset:1-650/duration,easing:'cubic-bezier(.12,.56,.32,1)'},
+     {transform:'rotateX('+(turns*360+4)+'deg)',offset:1-85/duration},
+     {transform:'rotateX('+(turns*360)+'deg)'}
+    ],{duration,fill:'forwards'});
+    animation.currentTime=Math.max(0,elapsed-1050);
+   });
+  });
+  at(stops[0],()=>{stop(0);lcd.textContent='停止  I'});
+  at(stops[1],()=>{stop(1);lcd.textContent='REACH';sub.textContent='リーチ';stage.classList.add('reach')});
+  at(5280,()=>{cut.textContent=a.effect==='rainbow'?'超激熱':'激熱';cut.hidden=false});
+  at(6550,()=>{cut.hidden=true;sub.textContent='FINAL REEL';lcd.textContent='最後の１本'});
+  at(7450,()=>{stage.classList.add('focus-reel');lcd.textContent='…'});
  }else stage.classList.add('still');
- at(4950,()=>{
-  [0,1,2].forEach(stop);stage.classList.add('win');cut.hidden=true;
-  label.textContent='当選おめでとう！';stage.querySelector('.payout').hidden=false;
+ at(Math.min(stops[2],life-3400),()=>{
+  [0,1,2].forEach(stop);stage.classList.remove('focus-reel');stage.classList.add('win');cut.hidden=true;
+  lcd.textContent=a.winner;sub.textContent='当選おめでとう！';
  });
+ at(Math.min(8940,life-3000),()=>{get('.receipt').hidden=false;stage.classList.add('paid')});
  at(life,()=>{stage.remove();app.inert=false});
 }
 function accept(s){if(state&&s.revision<state.revision)return;if(state?.revision===s.revision&&!!state.me===!!s.me&&count(state)===count(s)&&total(state)===total(s))return;const old=state;render(s,old);state=s}
 async function poll(){if(busy||polling)return;polling=true;try{const s=await api(endpoint('state')+(state?'?since='+state.revision:''));if(!s.unchanged)accept(s)}catch(e){if(!state){const target=page==='/admin'?document.querySelector('#dynamic'):app;if(target)target.innerHTML='<div class="center panel"><h2>'+esc(e.message)+'</h2><span class="muted">再接続しています</span></div>'}else notify('接続を再試行しています')}finally{polling=false}}
 function begin(){
+ if(!navigator.connection?.saveData){const cabinet=new Image();cabinet.src='/cabinet.webp'}
+
  const refresh=()=>{if(page==='/obs'||!document.hidden)poll()};
  document.addEventListener('visibilitychange',refresh);
  window.addEventListener('online',refresh);poll();timer=setInterval(refresh,1500)

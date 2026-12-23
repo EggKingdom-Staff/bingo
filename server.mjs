@@ -27,7 +27,7 @@ const update=e=>{e.revision++;save()};
 function json(res,status,data,headers={}){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data))}
 async function body(req){let chunks=[],size=0;for await(const b of req){size+=b.length;if(size>2_000_000)fail(413,'画像またはデータが大きすぎます');chunks.push(b)}try{return JSON.parse(Buffer.concat(chunks).toString()||'{}')}catch{fail(400,'不正なJSON')}}
 const root=path.join(base,'public');
-const files={'/':'index.html','/admin':'index.html','/join':'index.html','/play':'index.html','/obs':'index.html','/app.js':'app.js','/style.css':'style.css','/theme-art.webp':'theme-art.webp'};
+const files={'/':'index.html','/admin':'index.html','/join':'index.html','/play':'index.html','/obs':'index.html','/app.js':'app.js','/style.css':'style.css','/theme-art.webp':'theme-art.webp','/cabinet.webp':'cabinet.webp'};
 http.createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','SAMEORIGIN');res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'");
  try{
@@ -95,7 +95,7 @@ http.createServer(async(req,res)=>{
   const prize=available[randomInt(available.length)],winner=eligible[randomInt(eligible.length)];
   const award={id:winner.id,name:winner.name};prize.awards.push(award);
   const startsAt=Date.now()+1600;
-  e.lastAward={startsAt,endsAt:startsAt+8500,effect:randomInt(4)===0?'rainbow':'fire',prizeId:prize.id,prize:prize.name,winner:winner.name,serial:e.revision+1,mode:data.prizeId?'fixed':'random'}
+  e.lastAward={startsAt,endsAt:startsAt+13100,effect:randomInt(4)===0?'rainbow':'fire',prizeId:prize.id,prize:prize.name,winner:winner.name,serial:e.revision+1,mode:data.prizeId?'fixed':'random'}
  }
  update(e);return json(res,200,view(e,player,true));
  }catch(err){if(!err.status)console.error(err);if(!res.headersSent)json(res,err.status||500,{error:err.status?err.message:'サーバーエラー'});else res.end()}
