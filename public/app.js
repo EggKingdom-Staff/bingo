@@ -89,6 +89,25 @@ function render(s,old){
  if(s.lastAward&&old?.lastAward?.serial!==s.lastAward.serial)showPrizeStage(s);
 }
 // All screens replay one server-selected prize. Timings are offsets from startsAt.
+// Brief bursts on the cabinet edges. Only transform and opacity change in flight.
+function shower(stage,side,amount,rainbow){
+ if(!stage.isConnected||motionReduced()||!stage.animate)return;
+ const origin=stage.querySelector(side?' .emitter.right':'.emitter.left');
+ const colors=rainbow?['#f99cff','#81ecff','#ffeb8e','#a6ffcd','#ff9879']:['#fff5c7','#ffba40','#ff7040','#ffdf78'];
+ const size=stage.querySelector('.cabinet').offsetWidth;
+ for(let i=0;i<amount;i++){
+  const spark=document.createElement('i');
+  const angle=(i*2.4+side)*1.1, speed=size*(.15+.32*((i*13)%29)/29);
+  const dx=speed*Math.cos(angle)*(side?1:-1),dy=speed*Math.sin(angle)-size*.32;
+  const frames=[0,.25,.5,.75,1].map(t=>({
+   transform:'translate3d('+dx*t+'px,'+(dy*t+size*.58*t*t)+'px,0) rotate('+(angle*60+t*520)+'deg) scale('+(1-t*.6)+')',
+   opacity:t===1?0:1,backgroundColor:colors[i%colors.length]
+  }));
+  origin.append(spark);
+  const flight=spark.animate(frames,{duration:1050+(i%7)*95,delay:(i%6)*35,easing:'linear'});
+  flight.onfinish=()=>spark.remove();
+ }
+}
 function showPrizeStage(s){
  const a=s.lastAward;
  if(!a?.startsAt||a.endsAt<=s.serverNow)return;
@@ -108,7 +127,7 @@ function showPrizeStage(s){
  const stage=document.createElement('section');
  stage.className='jackpot '+(a.effect==='rainbow'?'rainbow':'fire');
  stage.setAttribute('role','status');
- stage.innerHTML='<div class="cabinet"><div class="lcd"><span>PRIZE DRAW</span><b>景品抽選</b></div><div class="drums">'+[0,1,2].map(reel).join('')+'</div><div class="handle"></div><div class="switches"><i></i><i></i><i></i></div><div class="rail"></div><div class="rail right"></div></div><div class="cutin" hidden></div><div class="receipt" hidden>'+image(prize)+'<div><b>'+esc(a.winner)+' さん</b><span>'+esc(a.prize)+'</span></div></div>';
+ stage.innerHTML='<div class="aura" aria-hidden="true"></div><div class="cabinet"><div class="crown-light" aria-hidden="true"></div><div class="rim-lights" aria-hidden="true"></div><div class="emitter left" aria-hidden="true"></div><div class="emitter right" aria-hidden="true"></div><div class="lcd"><span>PRIZE DRAW</span><b>景品抽選</b></div><div class="drums">'+[0,1,2].map(reel).join('')+'</div><div class="handle"></div><div class="switches"><i></i><i></i><i></i></div><div class="rail"></div><div class="rail right"></div></div><div class="cutin" hidden></div><div class="receipt" hidden>'+image(prize)+'<div><b>'+esc(a.winner)+' さん</b><span>'+esc(a.prize)+'</span></div></div>';
  document.querySelector('.jackpot')?.remove();
  document.body.append(stage);app.inert=true;
  const get=q=>stage.querySelector(q),lcd=get('.lcd b'),sub=get('.lcd span'),cut=get('.cutin');
@@ -122,6 +141,12 @@ function showPrizeStage(s){
   drums[i].parentElement.classList.add('landed');
  }
  const stops=[3150,4500,8120];
+ const burst=(ms,side,n)=>{if(!reduced&&elapsed<ms+160)at(ms,()=>shower(stage,side,n,a.effect==='rainbow'&&ms>=4500))};
+ const amount=window.innerWidth<760?12:24;
+ burst(3150,0,8);burst(4500,1,12);
+ for(const side of [0,1]){
+  burst(5300,side,amount/2);burst(8120,side,amount);burst(9050,side,amount);
+ }
  if(!reduced){
   at(0,()=>{stage.classList.add('lit');lcd.textContent='READY'});
   at(650,()=>get('.handle').classList.add('pull'));
@@ -141,10 +166,10 @@ function showPrizeStage(s){
     animation.currentTime=Math.max(0,elapsed-1050);
    });
   });
-  at(stops[0],()=>{stop(0);lcd.textContent='停止  I'});
+  at(stops[0],()=>{stop(0);stage.classList.add('first-lock');lcd.textContent='1st STOP'});
   at(stops[1],()=>{stop(1);lcd.textContent='REACH';sub.textContent='リーチ';stage.classList.add('reach')});
-  at(5280,()=>{cut.textContent=a.effect==='rainbow'?'超激熱':'激熱';cut.hidden=false});
-  at(6550,()=>{cut.hidden=true;sub.textContent='FINAL REEL';lcd.textContent='最後の１本'});
+  at(5280,()=>{stage.classList.add('overdrive');cut.textContent=a.effect==='rainbow'?'超激熱':'激熱';cut.hidden=false});
+  at(6550,()=>{stage.classList.remove('overdrive');cut.hidden=true;sub.textContent='FINAL REEL';lcd.textContent='最後の１本'});
   at(7450,()=>{stage.classList.add('focus-reel');lcd.textContent='…'});
  }else stage.classList.add('still');
  at(Math.min(stops[2],life-3400),()=>{
@@ -152,6 +177,7 @@ function showPrizeStage(s){
   lcd.textContent=a.winner;sub.textContent='当選おめでとう！';
  });
  at(Math.min(8940,life-3000),()=>{get('.receipt').hidden=false;stage.classList.add('paid')});
+ if(!reduced)at(life-450,()=>stage.classList.add('outro'));
  at(life,()=>{stage.remove();app.inert=false});
 }
 function accept(s){if(state&&s.revision<state.revision)return;if(state?.revision===s.revision&&!!state.me===!!s.me&&count(state)===count(s)&&total(state)===total(s))return;const old=state;render(s,old);state=s}

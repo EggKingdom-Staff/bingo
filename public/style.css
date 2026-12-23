@@ -294,3 +294,55 @@ a.item:hover{color:var(--accent)}
 @keyframes ticket{from{transform:translateY(50%);opacity:0}}
 .still:not(.win) .drums{visibility:hidden}
 @media(prefers-reduced-motion:reduce){.jackpot *{animation:none!important}}
+
+/* Accent lamps registered to the crown, ruby rails and individual reel stops. */
+.jackpot{--edge:#ffb224;--shine:#fff1a2;transition:opacity .42s}
+.jackpot.outro{opacity:0}
+.jackpot .aura{position:absolute;inset:0;pointer-events:none;opacity:.2;background:radial-gradient(ellipse at 50% 64%,var(--edge),transparent 68%),repeating-conic-gradient(from 3deg at center,transparent 0 8deg,#ffcd6822 10deg,transparent 13deg);transition:opacity .6s}
+.jackpot.first-lock .aura{opacity:.42}
+.jackpot.reach .aura{opacity:.76}
+.jackpot.rainbow.reach{--edge:#b782ff;--shine:#c3fffc}
+.jackpot.rainbow.reach .aura{background:conic-gradient(from 45deg,#271b65,#047d9c,#460660,#e95937,#6244a5,#271b65)}
+.crown-light,.rim-lights,.emitter{position:absolute;pointer-events:none;z-index:2}
+.crown-light{top:0;left:37%;width:26%;height:17%;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse 45% 58% at 50% 54%,white,var(--shine) 9%,var(--lamp) 32%,transparent 78%);mix-blend-mode:screen}
+.crown-light:before,.crown-light:after{content:"";position:absolute;inset:53% -45% 45%;background:linear-gradient(90deg,transparent,#ffe3a8,white,#ffe3a8,transparent);transform:scaleX(.15)}
+.crown-light:after{rotate:90deg}
+.lit .crown-light{opacity:.36}
+.first-lock .crown-light{opacity:.6}
+.reach .crown-light{opacity:.9}
+.reach .crown-light:before,.win .crown-light:after{animation:flare-open 1.4s ease-out both}
+@keyframes flare-open{0%{transform:scaleX(.15)}42%{transform:scaleX(1)}100%{transform:scaleX(.45)}}
+.rim-lights{inset:1% 2% 27%;opacity:0;transition:opacity .5s;mix-blend-mode:screen;background:radial-gradient(ellipse 8% 17% at 7% 14%,var(--edge),transparent),radial-gradient(ellipse 8% 17% at 93% 14%,var(--edge),transparent),radial-gradient(ellipse 8% 31% at 5% 65%,var(--lamp),transparent),radial-gradient(ellipse 8% 31% at 95% 65%,var(--lamp),transparent)}
+.lit .rim-lights{opacity:.32}
+.reach .rim-lights,.win .rim-lights{opacity:1}
+.rail:after{content:'';position:absolute;inset:0 36%;background:linear-gradient(transparent,var(--shine),transparent);border-radius:50%}
+.jackpot .rail.right{animation-direction:alternate-reverse}
+.jackpot .lcd:after,.receipt:after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 36%,#fff7bd55 48%,transparent 59%);transform:translateX(-110%);pointer-events:none}
+.lit .lcd:after{animation:glass-pass 1.2s ease-out}
+.reach .lcd:after{animation:glass-pass 2.1s infinite}
+@keyframes glass-pass{to{transform:translateX(110%)}}
+.reach .lcd b{animation:letter-impact .52s ease-out}
+@keyframes letter-impact{from{transform:scale(1.45);opacity:.15}65%{transform:scale(.94)}to{transform:none;opacity:1}}
+.jackpot .switches i:after{content:'';position:absolute;inset:0;border-radius:50%;border:.32cqw solid var(--shine);opacity:0}
+.jackpot .switches .pressed:after{animation:lamp-ring .72s ease-out}
+@keyframes lamp-ring{from{opacity:1;transform:scale(.8)}to{opacity:0;transform:scale(2.1)}}
+.landed:after{animation:gold-stop .68s ease-out}
+@keyframes gold-stop{from{box-shadow:inset 0 0 5cqw #ffbb21}to{box-shadow:inset 0 0 1.2cqw #0007}}
+.overdrive .cabinet{scale:1.035}
+.jackpot .cabinet{transition:scale .45s ease-out}
+.jackpot .cutin{z-index:5;border-block:2px solid #ffe8aa;box-shadow:0 0 4vh var(--lamp)}
+.rainbow .cutin{background:linear-gradient(110deg,#a10e33,#ae470a,#105b55,#15398c,#711280)}
+.jackpot.focus-reel .aura,.jackpot.focus-reel .rim-lights,.jackpot.focus-reel .crown-light{opacity:.1}
+.focus-reel .lcd,.focus-reel .landed{filter:brightness(.48)}
+.focus-reel .drum:last-child:after{box-shadow:inset 0 0 2.8cqw #ffb722}
+.jackpot.win .aura{opacity:1}
+.win .cabinet{box-shadow:0 0 6vmin var(--edge)}
+.win .lcd{background:radial-gradient(ellipse at bottom,#a15509,#4b0d04 80%)}
+.win .lcd b{animation:letter-impact .56s ease-out}
+.win .receipt{z-index:6;overflow:hidden;box-shadow:0 0 30px #ffb02155}
+.win .receipt:after{animation:glass-pass 1.55s .22s ease-out}
+.emitter{top:62%;left:7%;width:0;height:0}
+.emitter.right{left:93%}
+.emitter i{display:block;position:absolute;width:.58cqw;height:1.5cqw;opacity:0;box-shadow:0 0 .6cqw #ffd983}
+.emitter i:nth-child(3n){height:.65cqw;border-radius:50%}
+@media(prefers-reduced-motion:reduce){.jackpot,.jackpot *,.jackpot *:before,.jackpot *:after{animation:none!important;transition:none!important}}
