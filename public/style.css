@@ -73,3 +73,40 @@ body[data-theme] .ball{font-weight:950;text-shadow:0 4px 0 #0002}
 .confetti-21{left:66%;animation-delay:0.00s;animation-duration:2.49s!important}
 .confetti-22{left:83%;animation-delay:0.09s;animation-duration:2.62s!important}
 .confetti-23{left:3%;animation-delay:0.18s;animation-duration:2.75s!important}
+
+/* Original illustrated event artwork. One optimized sprite, eight distinct illustrations. */
+:root,[data-theme=classic]{--art-position:0% 0%}
+[data-theme=party]{--art-position:100% 0%}
+[data-theme=afterparty]{--art-position:0% 33.333333%}
+[data-theme=yearend]{--art-position:100% 33.333333%}
+[data-theme=newyear]{--art-position:0% 66.666667%}
+[data-theme=social]{--art-position:100% 66.666667%}
+[data-theme=birthday]{--art-position:0% 100%}
+[data-theme=christmas]{--art-position:100% 100%}
+.theme-sample,.event-art,.hero-art,.draw-panel:before{
+ background-image:url('/theme-art.webp')!important;
+ background-size:200% 400%!important;
+ background-position:var(--art-position)!important;
+ background-repeat:no-repeat!important;
+}
+.theme-sample{display:block;aspect-ratio:2/1;min-height:unset;width:100%;padding:0;border:0}
+.theme-option{padding:6px;gap:7px}
+.theme-option input{top:10px;right:10px;background:var(--bg)}
+.theme-option strong,.theme-option small{padding:0 3px}
+.theme-option small{padding-bottom:4px}
+.event-top{position:relative;isolation:isolate;overflow:hidden;min-height:112px;padding:18px 20px;background:var(--stage,var(--panel));border:1px solid var(--line)}
+.event-art{position:absolute;right:0;top:50%;transform:translateY(-50%);width:min(60%,440px);aspect-ratio:2/1;z-index:-2;opacity:.88;mask-image:linear-gradient(to right,transparent 0%,#000 36%)}
+.event-top:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--bg) 0%,transparent 90%);opacity:.45;pointer-events:none}
+.event-top .stack{gap:5px;min-width:0}
+.event-top h1{overflow-wrap:anywhere;text-shadow:0 2px 12px #000a}
+.event-top .row{background:#0a0a0bd9;padding:8px 10px;border:1px solid #ffffff24;flex-shrink:0;gap:10px}
+body[data-theme] .draw-panel:before,body[data-theme]:not([data-theme=classic]) .draw-panel:before{content:"";position:absolute;inset:auto 0 0 auto;width:100%;aspect-ratio:2/1;opacity:.30;mask-image:linear-gradient(180deg,transparent 0%,#000 45%);pointer-events:none}
+body[data-theme] .draw-panel .ball{text-shadow:0 3px 0 #0008,0 0 22px #0009}
+.hero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(30px,7vw,90px) 24px;min-height:420px;background:#101115}
+.hero-art{position:absolute;right:0;top:50%;width:90%;aspect-ratio:2/1;transform:translateY(-50%);z-index:-2;mask-image:linear-gradient(90deg,transparent 0%,#000 40%)}
+.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#111215 0%,#11121522 90%);z-index:-1}
+.hero p{color:#e1e1df;text-shadow:0 1px 10px #000}
+.obs .event-top{min-height:0;padding:1.6vh 2vw}
+.obs .event-art{width:min(65%,36vw)}
+.obs .draw-panel:before{opacity:.45}
+@media(max-width:760px){.event-top{padding:12px;min-height:100px}.event-art{width:90%;opacity:.55}.event-top .row{padding:5px 8px;gap:8px}.hero{min-height:460px;padding:28px 18px;align-content:start}.hero-art{width:140%;top:auto;bottom:0;transform:none;mask-image:linear-gradient(180deg,transparent 0%,#000 40%)}.hero:after{background:linear-gradient(180deg,#111215 0%,#11121522 85%)}}

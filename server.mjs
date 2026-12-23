@@ -26,12 +26,12 @@ const update=e=>{e.revision++;save()};
 function json(res,status,data,headers={}){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data))}
 async function body(req){let chunks=[],size=0;for await(const b of req){size+=b.length;if(size>2_000_000)fail(413,'画像またはデータが大きすぎます');chunks.push(b)}try{return JSON.parse(Buffer.concat(chunks).toString()||'{}')}catch{fail(400,'不正なJSON')}}
 const root=path.join(base,'public');
-const files={'/':'index.html','/admin':'index.html','/join':'index.html','/play':'index.html','/obs':'index.html','/app.js':'app.js','/style.css':'style.css'};
+const files={'/':'index.html','/admin':'index.html','/join':'index.html','/play':'index.html','/obs':'index.html','/app.js':'app.js','/style.css':'style.css','/theme-art.webp':'theme-art.webp'};
 http.createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','SAMEORIGIN');res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'");
  try{
  const u=new URL(req.url,'http://localhost'),p=u.pathname,m=req.method,admin=isAdmin(req);
- if(m==='GET'&&files[p]){let f=files[p];res.writeHead(200,{'Content-Type':f.endsWith('.js')?'text/javascript; charset=utf-8':f.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-cache'});return res.end(readFileSync(path.join(root,f)))}
+ if(m==='GET'&&files[p]){let f=files[p];res.writeHead(200,{'Content-Type':f.endsWith('.js')?'text/javascript; charset=utf-8':f.endsWith('.css')?'text/css; charset=utf-8':f.endsWith('.webp')?'image/webp':'text/html; charset=utf-8','Cache-Control':f.endsWith('.webp')?'public, max-age=86400':'no-cache'});return res.end(readFileSync(path.join(root,f)))}
  if(!p.startsWith('/api/'))fail(404,'見つかりません');
  if(m==='POST'&&req.headers['x-bingo-client']!=='1')fail(403,'リクエストが拒否されました');
  const data=m==='POST'?await body(req):{};

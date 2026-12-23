@@ -14,7 +14,7 @@ test('full bingo lifecycle and persistence',async()=>{
  async function call(p,data,admin=false,player=false){const h={'X-Bingo-Client':'1'};if(admin)h.Cookie=cookie;if(player)h['X-Player-Token']=token;if(data!==undefined)h['Content-Type']='application/json';const response=await fetch('http://127.0.0.1:'+port+p,{method:data===undefined?'GET':'POST',headers:h,body:data===undefined?undefined:JSON.stringify(data)});return {status:response.status,data:await response.json(),cookie:response.headers.get('set-cookie')}}
  const event=(a,d,admin=true,player=false)=>call('/api/event/'+code+'/'+a,d,admin,player);
  try{
- await boot();assert.equal((await call('/api/events')).status,401);
+ await boot();const art=await fetch('http://127.0.0.1:'+port+'/theme-art.webp');assert.equal(art.status,200);assert.equal(art.headers.get('content-type'),'image/webp');assert.ok((await art.arrayBuffer()).byteLength>1000);assert.equal((await call('/api/events')).status,401);
  assert.equal((await call('/api/login',{key:'wrong'})).status,401);
  let r=await call('/api/login',{key:'test-key-123456789012345'});assert.equal(r.status,200);cookie=r.cookie.split(';')[0];
  r=await call('/api/events',{name:'Test',theme:'christmas'},true);assert.equal(r.status,201);code=r.data.code;assert.equal(r.data.theme,'christmas');
