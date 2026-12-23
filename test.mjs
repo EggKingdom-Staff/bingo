@@ -1,0 +1,38 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import net from 'node:net';
+test('full bingo lifecycle and persistence',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'bingo-test-'));
+ const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));const port=listener.address().port;await new Promise(r=>listener.close(r));
+ let child,cookie='',token='',code;
+ async function boot(){child=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:String(port),HOST:'127.0.0.1',DATA_DIR:dir,ADMIN_KEY:'test-key-123456789012345'},stdio:['ignore','pipe','inherit']});await new Promise((r,j)=>{child.stdout.once('data',r);child.once('exit',()=>j(new Error('server exited')))});}
+ async function stop(){if(!child||child.exitCode!==null)return;await new Promise(r=>{child.once('exit',r);child.kill()})}
+ async function call(p,data,admin=false,player=false){const h={'X-Bingo-Client':'1'};if(admin)h.Cookie=cookie;if(player)h['X-Player-Token']=token;if(data!==undefined)h['Content-Type']='application/json';const response=await fetch('http://127.0.0.1:'+port+p,{method:data===undefined?'GET':'POST',headers:h,body:data===undefined?undefined:JSON.stringify(data)});return {status:response.status,data:await response.json(),cookie:response.headers.get('set-cookie')}}
+ const event=(a,d,admin=true,player=false)=>call('/api/event/'+code+'/'+a,d,admin,player);
+ try{
+ await boot();assert.equal((await call('/api/events')).status,401);
+ assert.equal((await call('/api/login',{key:'wrong'})).status,401);
+ let r=await call('/api/login',{key:'test-key-123456789012345'});assert.equal(r.status,200);cookie=r.cookie.split(';')[0];
+ r=await call('/api/events',{name:'Test',theme:'christmas'},true);assert.equal(r.status,201);code=r.data.code;
+ r=await event('join',{name:'Player'},false);assert.equal(r.status,201);token=r.data.token;
+ const card=r.data.state.me.card;assert.equal(card.length,25);assert.equal(card[12],0);assert.equal(new Set(card).size,25);
+ assert.equal((await event('join',{name:'Player'},false)).status,409);
+ assert.equal((await event('draw',{},false)).status,401);
+ assert.equal((await event('prize',{name:'Gift',stock:1})).status,200);
+ assert.equal((await event('start',{})).status,200);
+ assert.equal((await event('join',{name:'Late'},false)).status,409);
+ for(let i=0;i<75;i++){r=await event('draw',{});assert.equal(r.status,200);assert.equal(new Set(r.data.draws).size,i+1)}
+ assert.equal(r.data.winners.length,1);
+ assert.equal((await event('draw',{})).status,409);
+ r=await event('award',{});assert.equal(r.status,200);assert.equal(r.data.lastAward.winner,'Player');
+ assert.equal((await event('award',{})).status,409);
+ assert.equal((await event('finish',{})).status,200);
+ await stop();await boot();
+ r=await event('state',undefined,false,true);assert.equal(r.data.status,'finished');assert.equal(r.data.me.card.length,25);assert.equal(r.data.draws.length,75);assert.equal(r.data.lastAward.prize,'Gift');
+ const pub=await event('state',undefined,false,false);assert.equal(pub.data.me,null);assert.equal(pub.data.roster,undefined);assert.ok(!JSON.stringify(pub.data).includes(token));
+ }finally{await stop();rmSync(dir,{recursive:true,force:true})}
+});
