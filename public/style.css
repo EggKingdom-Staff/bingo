@@ -221,3 +221,20 @@ body[data-theme] .event-top:before{content:"";position:absolute;left:0;bottom:0;
 .spark-25{--x:32%;--y:5%;--s:3px;--duration:7s;--delay:-11.75s}
 .spark-26{--x:61%;--y:28%;--s:4px;--duration:8s;--delay:-1.18s}
 .spark-27{--x:90%;--y:51%;--s:5px;--duration:9s;--delay:-2.61s}
+
+/* Organizer prize editor. */
+[hidden]{display:none!important}
+#prize-management{margin-top:16px;scroll-margin-top:16px}
+.prize-management-columns{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}
+.prize-management-columns h3{margin-bottom:12px}
+.prize-editor{padding:16px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 80%,transparent)}
+.manage-prize{align-items:flex-start;flex-wrap:wrap}
+.manage-prize .item-name{min-width:120px;display:grid;gap:5px}
+.prize-actions{display:flex;gap:6px;margin-left:auto}
+.prize-actions button{padding:6px 10px;font-size:12px}
+.prize-placeholder{width:64px;height:64px;display:grid;place-items:center;background:var(--stage);border:1px solid var(--line);color:var(--accent);font-size:28px}
+.prize-current-image{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}
+.prize-current-image:empty,#prize-availability:empty{display:none}
+.check-row{display:flex;align-items:center;gap:9px}
+.check-row input{width:18px;height:18px;accent-color:var(--accent)}
+@media(max-width:760px){.prize-management-columns{grid-template-columns:1fr}.prize-actions{flex:1;justify-content:flex-end}}

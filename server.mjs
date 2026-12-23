@@ -45,7 +45,7 @@ http.createServer(async(req,res)=>{
  if(m==='POST'&&p==='/api/logout'){const t=(req.headers.cookie||'').match(/(?:^|; )bingo_admin=([a-f0-9]+)/)?.[1];sessions.delete(t);return json(res,200,{ok:true},{'Set-Cookie':'bingo_admin=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'})}
  if(m==='GET'&&p==='/api/events'){if(!admin)fail(401,'管理者ログインが必要です');return json(res,200,Object.values(db.events).map(e=>({code:e.code,name:e.name,theme:e.theme,status:e.status,players:e.players.length})))}
  if(m==='POST'&&p==='/api/events'){if(!admin)fail(401,'管理者ログインが必要です');let code;do{code=randomBytes(4).toString('hex').toUpperCase()}while(db.events[code]);const name=clean(data.name);const e={code,name,theme:themes.has(data.theme)?data.theme:'classic',status:'lobby',draws:[],players:[],prizes:[],revision:0};db.events[code]=e;save();return json(res,201,view(e,null,true))}
- const match=p.match(/^\/api\/event\/([A-F0-9]{8})\/(state|join|start|draw|finish|prize|award|theme)$/);if(!match)fail(404,'見つかりません');
+ const match=p.match(/^\/api\/event\/([A-F0-9]{8})\/(state|join|start|draw|finish|prize|prize-edit|prize-delete|award|theme)$/);if(!match)fail(404,'見つかりません');
  const e=db.events[match[1]],action=match[2];if(!e)fail(404,'大会コードが見つかりません');
  const player=e.players.find(x=>x.token===req.headers['x-player-token']);
  if(m==='GET'&&action==='state'){if(u.searchParams.get('since')===String(e.revision))return json(res,200,{unchanged:true});return json(res,200,view(e,player,admin))}
@@ -60,8 +60,33 @@ http.createServer(async(req,res)=>{
  if(action==='start'){if(e.status!=='lobby')fail(409,'開始済みです');e.status='live'}
  if(action==='draw'){if(e.status!=='live')fail(409,'開催中のみ抽選できます');const remaining=Array.from({length:MAX_NUMBER},(_,i)=>i+1).filter(n=>!e.draws.includes(n));if(!remaining.length)fail(409,'全番号抽選済みです');e.draws.push(remaining[randomInt(remaining.length)]);for(const p of e.players)if(!p.wonAt&&lines(p.card,e.draws).includes(5))p.wonAt=e.draws.length}
  if(action==='finish'){if(e.status!=='live')fail(409,'開催中のみ終了できます');e.status='finished'}
- if(action==='prize'){if(e.prizes.length>=30)fail(409,'景品上限です');const stock=Number(data.stock);if(!Number.isInteger(stock)||stock<1||stock>500)fail(400,'数量は1〜500');const image=data.image||'';if(typeof image!=='string'||(image&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image))||image.length>700000)fail(400,'画像はPNG/JPEG/WebP、約500KB以下');e.prizes.push({id:randomBytes(6).toString('hex'),name:clean(data.name),image,stock,awards:[]})}
- if(action==='award'){if(e.status==='lobby')fail(409,'開始後に抽選してください');const available=e.prizes.filter(p=>p.awards.length<p.stock);const awarded=new Set(e.prizes.flatMap(p=>p.awards.map(a=>a.id)));const eligible=e.players.filter(p=>p.wonAt&&!awarded.has(p.id));if(!available.length||!eligible.length)fail(409,'抽選可能な景品または未当選のビンゴ達成者がいません');const prize=available[randomInt(available.length)],winner=eligible[randomInt(eligible.length)];const award={id:winner.id,name:winner.name};prize.awards.push(award);e.lastAward={prizeId:prize.id,prize:prize.name,winner:winner.name,serial:e.revision+1}}
+ if(action==='prize'||action==='prize-edit'){
+  const current=action==='prize-edit'?e.prizes.find(p=>p.id===data.prizeId):null;
+  if(action==='prize-edit'&&!current)fail(404,'景品が見つかりません');
+  if(action==='prize'&&e.prizes.length>=30)fail(409,'景品上限です');
+  const stock=Number(data.stock),name=clean(data.name);
+  if(!Number.isInteger(stock)||stock<1||stock>500)fail(400,'数量は1〜500');
+  if(current&&stock<current.awards.length)fail(409,'数量を当選済み数より少なくできません');
+  const image=data.image===undefined?(current?.image||''):data.image;
+  if(typeof image!=='string'||(image&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image))||image.length>700000)fail(400,'画像はPNG/JPEG/WebP、約500KB以下');
+  if(current){Object.assign(current,{name,image,stock});if(e.lastAward?.prizeId===current.id)e.lastAward.prize=name}
+  else e.prizes.push({id:randomBytes(6).toString('hex'),name,image,stock,awards:[]})
+ }
+ if(action==='prize-delete'){
+  const prize=e.prizes.find(p=>p.id===data.prizeId);if(!prize)fail(404,'景品が見つかりません');
+  if(prize.awards.length)fail(409,'当選記録がある景品は削除できません');
+  e.prizes=e.prizes.filter(p=>p.id!==prize.id);
+ }
+ if(action==='award'){
+  if(e.status==='lobby')fail(409,'開始後に抽選してください');
+  if(data.prizeId!==undefined&&typeof data.prizeId!=='string')fail(400,'景品指定が無効です');
+  const available=e.prizes.filter(p=>p.awards.length<p.stock&&(!data.prizeId||p.id===data.prizeId));
+  const awarded=new Set(e.prizes.flatMap(p=>p.awards.map(a=>a.id))),eligible=e.players.filter(p=>p.wonAt&&!awarded.has(p.id));
+  if(!available.length||!eligible.length)fail(409,'抽選可能な景品または未当選のビンゴ達成者がいません');
+  const prize=available[randomInt(available.length)],winner=eligible[randomInt(eligible.length)];
+  const award={id:winner.id,name:winner.name};prize.awards.push(award);
+  e.lastAward={prizeId:prize.id,prize:prize.name,winner:winner.name,serial:e.revision+1,mode:data.prizeId?'fixed':'random'}
+ }
  update(e);return json(res,200,view(e,player,true));
  }catch(err){if(!err.status)console.error(err);if(!res.headersSent)json(res,err.status||500,{error:err.status?err.message:'サーバーエラー'});else res.end()}
 }).listen(Number(process.env.PORT||8788),process.env.HOST||'127.0.0.1',()=>console.log('Bingo server ready'));

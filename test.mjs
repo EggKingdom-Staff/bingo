@@ -26,17 +26,30 @@ test('full bingo lifecycle and persistence',async()=>{
  const card=r.data.state.me.card;assert.equal(card.length,25);assert.equal(card[12],0);assert.equal(new Set(card).size,25);for(let i=0;i<25;i++){if(i===12)continue;const col=i%5;assert.ok(card[i]>=col*20+1&&card[i]<=Math.min(99,(col+1)*20))}
  assert.equal((await event('join',{name:'Player'},false)).status,409);
  assert.equal((await event('draw',{},false)).status,401);
- assert.equal((await event('prize',{name:'Gift',stock:1})).status,200);
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j30sAAAAASUVORK5CYII=';
+ r=await event('prize',{name:'Gift original',stock:2,image:png});assert.equal(r.status,200);const gift=r.data.prizes[0].id;
+ assert.equal((await event('prize-edit',{prizeId:gift,name:'Gift',stock:1},false)).status,401);
+ assert.equal((await event('prize-delete',{prizeId:gift},false)).status,401);
+ r=await event('prize-edit',{prizeId:gift,name:'Gift',stock:1});assert.equal(r.status,200);assert.equal(r.data.prizes[0].name,'Gift');assert.equal(r.data.prizes[0].stock,1);assert.equal(r.data.prizes[0].image,png);
+ assert.equal((await event('prize-edit',{prizeId:gift,name:'Gift',stock:1,image:'https://bad.example'})).status,400);
+ r=await event('prize-edit',{prizeId:gift,name:'Gift',stock:1,image:''});assert.equal(r.data.prizes[0].image,'');
+ r=await event('prize',{name:'Other',stock:1});const other=r.data.prizes.find(p=>p.name==='Other').id;
+ r=await event('prize',{name:'Delete me',stock:1});const temp=r.data.prizes.find(p=>p.name==='Delete me').id;
+ r=await event('prize-delete',{prizeId:temp});assert.equal(r.status,200);assert.equal(r.data.prizes.some(p=>p.id===temp),false);
  assert.equal((await event('start',{})).status,200);
  assert.equal((await event('join',{name:'Late'},false)).status,409);
  for(let i=0;i<99;i++){r=await event('draw',{});assert.equal(r.status,200);assert.equal(new Set(r.data.draws).size,i+1);assert.equal(r.data.drawCount,i+1);assert.equal(r.data.maxNumber,99);assert.equal((await event('state',undefined,false,true)).data.drawCount,i+1)}
  assert.equal(r.data.winners.length,1);assert.deepEqual([...r.data.draws].sort((a,b)=>a-b),Array.from({length:99},(_,i)=>i+1));
  assert.equal((await event('draw',{})).status,409);
- r=await event('award',{});assert.equal(r.status,200);assert.equal(r.data.lastAward.winner,'Player');
+ assert.equal((await event('award',{prizeId:'missing'})).status,409);
+ r=await event('award',{prizeId:gift});assert.equal(r.status,200);assert.equal(r.data.lastAward.winner,'Player');assert.equal(r.data.lastAward.prizeId,gift);assert.equal(r.data.lastAward.mode,'fixed');assert.equal(r.data.prizes.find(p=>p.id===other).awards.length,0);
+ assert.equal((await event('prize-delete',{prizeId:gift})).status,409);
+ assert.equal((await event('prize-edit',{prizeId:gift,name:'Gift',stock:0})).status,400);
+ r=await event('prize-edit',{prizeId:gift,name:'Gift corrected',stock:2});assert.equal(r.status,200);assert.equal(r.data.lastAward.prize,'Gift corrected');assert.equal(r.data.prizes.find(p=>p.id===gift).awards.length,1);
  assert.equal((await event('award',{})).status,409);
  assert.equal((await event('finish',{})).status,200);
  await stop();await boot();
- r=await event('state',undefined,false,true);assert.equal(r.data.status,'finished');assert.equal(r.data.theme,'afterparty');assert.equal(r.data.me.card.length,25);assert.equal(r.data.draws.length,99);assert.equal(r.data.lastAward.prize,'Gift');
+ r=await event('state',undefined,false,true);assert.equal(r.data.status,'finished');assert.equal(r.data.theme,'afterparty');assert.equal(r.data.me.card.length,25);assert.equal(r.data.draws.length,99);assert.equal(r.data.lastAward.prize,'Gift corrected');assert.equal(r.data.prizes.find(p=>p.id===gift).stock,2);
  const pub=await event('state',undefined,false,false);assert.equal(pub.data.me,null);assert.equal(pub.data.roster,undefined);assert.ok(!JSON.stringify(pub.data).includes(token));
  }finally{await stop();rmSync(dir,{recursive:true,force:true})}
 });
