@@ -3,7 +3,7 @@ document.body.dataset.theme='classic';
 const motionReduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.body.classList.add(page.slice(1)||'home');
 let editingPrizeId='', selectedPrizeId='';
-let code=(params.get('code')||'').toUpperCase(), state=null, busy=false, polling=false, timer, noticeTimer, rolling=0, prizeRolling=0;
+let code=(params.get('code')||'').toUpperCase(), state=null, busy=false, polling=false, timer, noticeTimer, rolling=0;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const playerToken=()=>localStorage.getItem('bingo-player-'+code)||'';
 const themes=[
@@ -73,7 +73,7 @@ function render(s,old){
  if(page==='/admin'){
   const manager=document.querySelector('#prize-manager');if(manager&&(!old||JSON.stringify(s.prizes)!==JSON.stringify(old.prizes))){manager.innerHTML=prizeManager(s);if(editingPrizeId&&!s.prizes.some(p=>p.id===editingPrizeId))editPrize()}
   const picker=document.querySelector('#theme-area');if(picker&&(!old||s.theme!==old.theme))picker.innerHTML=themePicker(s.theme);
-  document.querySelector('#dynamic').innerHTML=top(s)+'<div class="columns"><div class="stack">'+lastBall(s)+'<div class="panel controls"><h2>抽選操作</h2><div class="row">'+btn('start','受付終了・開始','primary',s.status!=='lobby')+btn('draw','数字を抽選','primary',s.status!=='live'||count(s)>=total(s))+btn('finish','大会終了','danger',s.status!=='live')+'</div>'+prizeSelector(s)+'<div class="row">'+btn('award','景品スロット抽選','primary',!canAward(s))+'</div>'+award(s)+'</div></div><div class="stack"><div class="panel"><h2>抽選ボード</h2>'+balls(s)+'</div><div class="two"><div class="panel"><h2>ビンゴ達成者 ('+s.winners.length+')</h2>'+winners(s)+'</div><div class="panel"><div class="between"><h2>景品一覧</h2><a class="muted" href="#prize-management">編集</a></div>'+prizes(s)+'</div></div><div class="panel"><h2>参加者 ('+s.players+')</h2><div class="list" id="roster">'+(s.roster||[]).map(p=>'<div class="item"><span>'+esc(p.name)+'</span>'+(p.wonAt?'<span class="won">BINGO</span>':'')+'</div>').join('')+'</div></div></div></div>';
+  document.querySelector('#dynamic').innerHTML=top(s)+'<div class="columns"><div class="stack">'+lastBall(s)+'<div class="panel controls"><h2>抽選操作</h2><div class="row">'+btn('start','受付終了・開始','primary',s.status!=='lobby')+btn('draw','数字を抽選','primary',s.status!=='live'||count(s)>=total(s))+btn('finish','大会終了','danger',s.status!=='live')+'</div>'+prizeSelector(s)+'<div class="row">'+btn('award','景品スロットを回す','primary',!canAward(s))+'</div>'+award(s)+'</div></div><div class="stack"><div class="panel"><h2>抽選ボード</h2>'+balls(s)+'</div><div class="two"><div class="panel"><h2>ビンゴ達成者 ('+s.winners.length+')</h2>'+winners(s)+'</div><div class="panel"><div class="between"><h2>景品一覧</h2><a class="muted" href="#prize-management">編集</a></div>'+prizes(s)+'</div></div><div class="panel"><h2>参加者 ('+s.players+')</h2><div class="list" id="roster">'+(s.roster||[]).map(p=>'<div class="item"><span>'+esc(p.name)+'</span>'+(p.wonAt?'<span class="won">BINGO</span>':'')+'</div>').join('')+'</div></div></div></div>';
  }else if(page==='/obs'){
   app.innerHTML=top(s)+'<div class="columns">'+lastBall(s)+'<div class="panel"><h2>DRAW BOARD</h2>'+balls(s)+'</div></div><div class="panel">'+award(s)+'</div><div class="between"><span class="muted">BINGO WINNERS</span><strong>'+s.winners.length+' 人</strong></div>';
  }else if(page==='/play'){
@@ -86,12 +86,42 @@ function render(s,old){
   const complete=()=>{if(el){el.textContent=s.draws.at(-1);el.classList.add('pulse')}panel?.classList.remove('rolling');panel?.classList.add('revealed');document.querySelector('.draw-count')?.classList.add('count-pop');if(s.me?.wonAt&&!old.me?.wonAt)celebrate('BINGO!',s.me.name+' さん、おめでとう！');else if(page==='/obs'&&s.winners.length>old.winners.length)celebrate('BINGO!',s.winners.slice(old.winners.length).map(w=>w.name).join('・'))};
   if(el&&!motionReduced()){panel?.classList.add('rolling');let tick=0;const delays=[45,45,45,48,50,53,58,64,72,83,99,115,135,155,190,230,260];const spin=()=>{if(!el.isConnected)return;if(tick>=delays.length){complete();return}el.textContent=String(Math.floor(Math.random()*total(s))+1);rolling=setTimeout(spin,delays[tick++])};spin()}else complete()
  }
- if(old&&s.lastAward&&old.lastAward?.serial!==s.lastAward.serial){
-  clearTimeout(prizeRolling);const el=document.querySelector('#award');if(el){const final=el.innerHTML;
-   const finish=()=>{el.classList.remove('active');el.classList.add('slot-revealed');el.innerHTML=final;if(page==='/obs'||page==='/play')celebrate('WINNER!',s.lastAward.winner+' / '+s.lastAward.prize)};
-   if(motionReduced()){finish()}else{el.classList.add('active');let n=0;const spin=()=>{if(!el.isConnected)return;if(n>=22){finish();return}const w=s.winners[n%s.winners.length],p=s.lastAward.mode==='fixed'?s.prizes.find(p=>p.id===s.lastAward.prizeId):s.prizes[n%s.prizes.length];el.innerHTML=image(p,'prize-image')+'<div class="label">DRAWING...</div><h2>'+esc(w.name)+'</h2><strong>'+esc(p.name)+'</strong>';prizeRolling=setTimeout(spin,n<14?65:95+(n-14)*34);n++};spin()}
-  }
- }
+ if(s.lastAward&&old?.lastAward?.serial!==s.lastAward.serial)showPrizeStage(s);
+}
+function showPrizeStage(s){
+ const a=s.lastAward;
+ if(!a?.startsAt||a.endsAt<=s.serverNow)return;
+ const prize=s.prizes.find(p=>p.id===a.prizeId);
+ if(!prize)return;
+ const reduced=motionReduced(),elapsed=s.serverNow-a.startsAt,life=a.endsAt-a.startsAt;
+ const pool=s.prizes.filter(p=>p.id===prize.id||(a.mode==='random'&&p.stock>p.awards.length));
+ const face=p=>'<div class="symbol">'+(image(p)||'<b>✦</b>')+'<span>'+esc(p.name)+'</span></div>';
+ const reel=i=>{
+  const symbols=Array.from({length:5},(_,n)=>face(pool[(a.serial+i+n)%pool.length]));
+  return '<div class="reel"><div class="strip">'+symbols.join('')+symbols[0]+'</div><div class="locked">'+face(prize)+'</div></div>'
+ };
+ const stage=document.createElement('section');
+ stage.className='jackpot '+(a.effect==='rainbow'?'rainbow':'fire');
+ stage.setAttribute('role','status');
+ stage.innerHTML='<div class="machine"><div class="marquee">景品抽選</div><div class="reels">'+[0,1,2].map(reel).join('')+'</div><div class="payline"></div><div class="payout" hidden><strong>'+esc(a.winner)+' さん</strong><span>'+esc(a.prize)+'</span></div></div><div class="cutin" hidden></div>';
+ document.querySelector('.jackpot')?.remove();
+ document.body.append(stage);
+ app.inert=true;
+ const reels=stage.querySelectorAll('.reel'),label=stage.querySelector('.marquee'),cut=stage.querySelector('.cutin');
+ const at=(ms,fn)=>{if(ms<=elapsed)fn();else setTimeout(()=>{if(stage.isConnected)fn()},ms-elapsed)};
+ const stop=i=>reels[i].classList.add('stopped');
+ if(!reduced){
+  at(0,()=>label.textContent='SPIN');
+  at(1550,()=>stop(0));
+  at(2460,()=>{stop(1);label.textContent='REACH';stage.classList.add('reach')});
+  at(2900,()=>{cut.hidden=false;cut.textContent=a.effect==='rainbow'?'超激熱':'激熱'});
+  at(4050,()=>{cut.hidden=true;stage.classList.add('slow')});
+ }else stage.classList.add('still');
+ at(4950,()=>{
+  [0,1,2].forEach(stop);stage.classList.add('win');cut.hidden=true;
+  label.textContent='当選おめでとう！';stage.querySelector('.payout').hidden=false;
+ });
+ at(life,()=>{stage.remove();app.inert=false});
 }
 function accept(s){if(state&&s.revision<state.revision)return;if(state?.revision===s.revision&&!!state.me===!!s.me&&count(state)===count(s)&&total(state)===total(s))return;const old=state;render(s,old);state=s}
 async function poll(){if(busy||polling)return;polling=true;try{const s=await api(endpoint('state')+(state?'?since='+state.revision:''));if(!s.unchanged)accept(s)}catch(e){if(!state){const target=page==='/admin'?document.querySelector('#dynamic'):app;if(target)target.innerHTML='<div class="center panel"><h2>'+esc(e.message)+'</h2><span class="muted">再接続しています</span></div>'}else notify('接続を再試行しています')}finally{polling=false}}
@@ -108,7 +138,7 @@ async function adminEvent(){try{await api('/api/events');app.innerHTML='<div cla
 function readImage(f){return new Promise((ok,no)=>{if(!f?.size)return ok('');if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>500000)return no(new Error('画像はPNG/JPEG/WebP、500KB以下にしてください'));const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)})}
 document.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const f=e.target,d=new FormData(f),button=f.querySelector('button');busy=true;if(button)button.disabled=true;try{if(f.id==='login'){await api('/api/login',{key:d.get('key')});await adminHome()}if(f.id==='create'){const s=await api('/api/events',{name:d.get('name'),theme:d.get('theme')});location.href='/admin?code='+s.code}if(f.id==='join'){code=String(d.get('code')).trim().toUpperCase();if(!/^[A-F0-9]{8}$/.test(code))throw new Error('8桁の大会コードを入力してください');const token=playerToken();if(token){const s=await api(endpoint('state'));if(s.me){location.href='/play?code='+code;return}}const r=await api(endpoint('join'),{name:d.get('name')});localStorage.setItem('bingo-player-'+code,r.token);location.href='/play?code='+code}if(f.id==='theme'){accept(await api(endpoint('theme'),{theme:d.get('theme')}));notify('テーマを変更しました')}if(f.id==='prize'){const mode=editingPrizeId?'prize-edit':'prize';const payload={name:d.get('name'),stock:Number(d.get('stock'))};if(editingPrizeId)payload.prizeId=editingPrizeId;const file=d.get('image');if(file?.size&&d.get('removeImage'))throw new Error('写真の差し替えと削除は同時に選択できません');if(file?.size)payload.image=await readImage(file);else if(d.get('removeImage'))payload.image='';accept(await api(endpoint(mode),payload));editPrize();notify(mode==='prize-edit'?'景品を更新しました':'景品を登録しました')}}catch(err){notify(err.message)}finally{busy=false;if(button)button.disabled=false}});
 document.addEventListener('change',e=>{if(e.target.id==='award-prize'){selectedPrizeId=e.target.value;const button=document.querySelector('[data-action=award]');if(button&&state)button.disabled=!canAward(state)}});
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.prizeCancel){if(!busy)editPrize();return}if(b.dataset.prizeEdit){if(!busy){const p=state?.prizes.find(p=>p.id===b.dataset.prizeEdit);if(p)editPrize(p,true)}return}if(b.dataset.prizeDelete){if(busy)return;const p=state?.prizes.find(p=>p.id===b.dataset.prizeDelete);if(!p||!confirm('「'+p.name+'」を削除しますか？'))return;busy=true;b.disabled=true;try{accept(await api(endpoint('prize-delete'),{prizeId:p.id}));notify('景品を削除しました')}catch(err){notify(err.message)}finally{busy=false;b.disabled=false}return}if(b.dataset.copy){const url=link('/'+b.dataset.copy);try{await navigator.clipboard.writeText(url);notify('URLをコピーしました')}catch{window.prompt('URLをコピーしてください',url)}return}const action=b.dataset.action;if(!action||busy)return;if(action==='start'&&!confirm('参加受付を締め切って開始しますか？'))return;if(action==='finish'&&!confirm('大会を終了しますか？ 数字抽選は再開できません。'))return;busy=true;b.disabled=true;try{if(action==='logout'){await api('/api/logout',{});location.href='/admin';return}accept(await api(endpoint(action),action==='award'?{prizeId:selectedPrizeId}:{}));if(action==='draw'||action==='award')await new Promise(r=>setTimeout(r,action==='draw'?2100:3400))}catch(err){notify(err.message)}finally{busy=false;b.disabled=false}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.prizeCancel){if(!busy)editPrize();return}if(b.dataset.prizeEdit){if(!busy){const p=state?.prizes.find(p=>p.id===b.dataset.prizeEdit);if(p)editPrize(p,true)}return}if(b.dataset.prizeDelete){if(busy)return;const p=state?.prizes.find(p=>p.id===b.dataset.prizeDelete);if(!p||!confirm('「'+p.name+'」を削除しますか？'))return;busy=true;b.disabled=true;try{accept(await api(endpoint('prize-delete'),{prizeId:p.id}));notify('景品を削除しました')}catch(err){notify(err.message)}finally{busy=false;b.disabled=false}return}if(b.dataset.copy){const url=link('/'+b.dataset.copy);try{await navigator.clipboard.writeText(url);notify('URLをコピーしました')}catch{window.prompt('URLをコピーしてください',url)}return}const action=b.dataset.action;if(!action||busy)return;if(action==='start'&&!confirm('参加受付を締め切って開始しますか？'))return;if(action==='finish'&&!confirm('大会を終了しますか？ 数字抽選は再開できません。'))return;busy=true;b.disabled=true;try{if(action==='logout'){await api('/api/logout',{});location.href='/admin';return}accept(await api(endpoint(action),action==='award'?{prizeId:selectedPrizeId}:{}));if(action==='draw')await new Promise(r=>setTimeout(r,2100))}catch(err){notify(err.message)}finally{busy=false;b.disabled=false}});
 if(page==='/join'&&/^[A-F0-9]{8}$/.test(code)){
  api(endpoint('state')).then(s=>{
   if(s.me){location.replace('/play?code='+code);return}

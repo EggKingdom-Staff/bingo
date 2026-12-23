@@ -22,7 +22,7 @@ function lines(a,draws){const marked=n=>n===0||draws.includes(n);const out=[];fo
 const fail=(status,error)=>{throw Object.assign(new Error(error),{status})};
 function clean(x,n=60){if(typeof x!=='string'||!x.trim()||x.trim().length>n)fail(400,'入力内容を確認してください');return x.trim()}
 const isAdmin=req=>{const t=(req.headers.cookie||'').match(/(?:^|; )bingo_admin=([a-f0-9]+)/)?.[1];return !!t&&(sessions.get(t)||0)>Date.now()};
-function view(e,participant,admin=false){return {code:e.code,name:e.name,theme:e.theme,status:e.status,maxNumber:MAX_NUMBER,drawCount:e.draws.length,draws:e.draws,players:e.players.length,winners:e.players.filter(p=>p.wonAt).map(p=>({id:p.id,name:p.name,wonAt:p.wonAt})),prizes:e.prizes.map(p=>({id:p.id,name:p.name,image:p.image?'/media/'+e.code+'/'+p.id+'/'+(p.photoVersion||'original'):'',stock:p.stock,awards:p.awards})),lastAward:e.lastAward||null,revision:e.revision,me:participant?{id:participant.id,name:participant.name,card:participant.card,wonAt:participant.wonAt}:null,...(admin?{roster:e.players.map(p=>({id:p.id,name:p.name,wonAt:p.wonAt}))}:{})}}
+function view(e,participant,admin=false){return {serverNow:Date.now(),code:e.code,name:e.name,theme:e.theme,status:e.status,maxNumber:MAX_NUMBER,drawCount:e.draws.length,draws:e.draws,players:e.players.length,winners:e.players.filter(p=>p.wonAt).map(p=>({id:p.id,name:p.name,wonAt:p.wonAt})),prizes:e.prizes.map(p=>({id:p.id,name:p.name,image:p.image?'/media/'+e.code+'/'+p.id+'/'+(p.photoVersion||'original'):'',stock:p.stock,awards:p.awards})),lastAward:e.lastAward||null,revision:e.revision,me:participant?{id:participant.id,name:participant.name,card:participant.card,wonAt:participant.wonAt}:null,...(admin?{roster:e.players.map(p=>({id:p.id,name:p.name,wonAt:p.wonAt}))}:{})}}
 const update=e=>{e.revision++;save()};
 function json(res,status,data,headers={}){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data))}
 async function body(req){let chunks=[],size=0;for await(const b of req){size+=b.length;if(size>2_000_000)fail(413,'画像またはデータが大きすぎます');chunks.push(b)}try{return JSON.parse(Buffer.concat(chunks).toString()||'{}')}catch{fail(400,'不正なJSON')}}
@@ -86,6 +86,7 @@ http.createServer(async(req,res)=>{
   e.prizes=e.prizes.filter(p=>p.id!==prize.id);
  }
  if(action==='award'){
+  if(e.lastAward?.endsAt>Date.now())fail(409,'景品演出が終わるまでお待ちください');
   if(e.status==='lobby')fail(409,'開始後に抽選してください');
   if(data.prizeId!==undefined&&typeof data.prizeId!=='string')fail(400,'景品指定が無効です');
   const available=e.prizes.filter(p=>p.awards.length<p.stock&&(!data.prizeId||p.id===data.prizeId));
@@ -93,7 +94,8 @@ http.createServer(async(req,res)=>{
   if(!available.length||!eligible.length)fail(409,'抽選可能な景品または未当選のビンゴ達成者がいません');
   const prize=available[randomInt(available.length)],winner=eligible[randomInt(eligible.length)];
   const award={id:winner.id,name:winner.name};prize.awards.push(award);
-  e.lastAward={prizeId:prize.id,prize:prize.name,winner:winner.name,serial:e.revision+1,mode:data.prizeId?'fixed':'random'}
+  const startsAt=Date.now()+1600;
+  e.lastAward={startsAt,endsAt:startsAt+8500,effect:randomInt(4)===0?'rainbow':'fire',prizeId:prize.id,prize:prize.name,winner:winner.name,serial:e.revision+1,mode:data.prizeId?'fixed':'random'}
  }
  update(e);return json(res,200,view(e,player,true));
  }catch(err){if(!err.status)console.error(err);if(!res.headersSent)json(res,err.status||500,{error:err.status?err.message:'サーバーエラー'});else res.end()}

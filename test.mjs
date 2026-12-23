@@ -58,5 +58,23 @@ test('full bingo lifecycle and persistence',async()=>{
  await stop();await boot();
  r=await event('state',undefined,false,true);assert.equal(r.data.status,'finished');assert.equal(r.data.theme,'afterparty');assert.equal(r.data.me.card.length,25);assert.equal(r.data.draws.length,99);assert.equal(r.data.lastAward.prize,'Gift corrected');assert.equal(r.data.prizes.find(p=>p.id===gift).stock,2);
  const pub=await event('state',undefined,false,false);assert.equal(pub.data.me,null);assert.equal(pub.data.roster,undefined);assert.ok(!JSON.stringify(pub.data).includes(token));
+ // Separate event with two eligible players and two prize types.
+ r=await call('/api/login',{key:'test-key-123456789012345'});cookie=r.cookie.split(';')[0];
+ code=(await call('/api/events',{name:'Slot'},true)).data.code;
+ for(const name of ['A','B']){
+  await event('join',{name},false);
+  await event('prize',{name,stock:3});
+ }
+ await event('start',{});
+ for(let i=0;i<99;i++){if((await event('draw',{})).data.winners.length===2)break}
+ const responses=await Promise.all([event('award',{}),event('award',{})]);
+ assert.deepEqual(responses.map(x=>x.status).sort(),[200,409]);
+ const result=responses.find(x=>x.status===200).data;
+ const a=result.lastAward;
+ assert.equal(a.mode,'random');assert.ok(['rainbow','fire'].includes(a.effect));
+ assert.equal(a.endsAt-a.startsAt,8500);assert.ok(result.serverNow<a.startsAt);
+ assert.deepEqual((await event('state',undefined,false)).data.lastAward,a);
+ assert.equal(result.prizes.flatMap(p=>p.awards).length,1);
+ assert.equal(result.prizes.find(p=>p.id===a.prizeId).awards[0].name,a.winner);
  }finally{await stop();rmSync(dir,{recursive:true,force:true})}
 });

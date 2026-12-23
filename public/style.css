@@ -242,3 +242,37 @@ a.item:hover{color:var(--accent)}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.confetti{display:none}}
 @media(min-width:851px){.admin .columns:has(.creation){grid-template-columns:minmax(400px,1fr) 1.3fr}.play .columns{grid-template-columns:1fr 1.55fr}}
 @media(max-width:480px){.panel>.between:has(.event-code){display:grid}.event-code{font-size:18px}.event-top .row{gap:6px}.event-top .muted{font-size:12px}.event-top .draw-count{column-gap:6px}.event-top .draw-count strong{font-size:20px}}
+
+/* Prize reveal, independent of dashboard refreshes */
+.jackpot{position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 45%,#69350c,#190c09 62%,#080607);--rim:#ffd175;--hot:#e23412;color:#fff0bd}
+.jackpot:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-conic-gradient(from 5deg,#ffc55520 0deg,transparent 5deg 13deg);pointer-events:none}
+.jackpot.rainbow.reach{--hot:#923ee4;--rim:#ffdda1;background:radial-gradient(ellipse,#551078,#14214b 62%,#09091a)}
+.machine{width:min(90vw,116vh,1300px);text-align:center;position:relative}
+.marquee{font:900 clamp(20px,min(5vw,6vh),80px)/1.3 var(--serif);letter-spacing:.1em;text-shadow:0 3px 0 #601d10;margin-bottom:3vh}
+.reels{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1%;padding:1.5%;background:linear-gradient(155deg,#7c4312,#ffedb1 25%,#ad671b 48%,#ffdc7b 80%,#61300a);border:2px solid #fff1bc;border-radius:12px;box-shadow:0 0 0 5px #5b260e,0 0 0 7px var(--rim),0 18px 60px #000a}
+.reel{position:relative;overflow:hidden;height:min(32vw,32vh);background:linear-gradient(#b79968,#fffcf4 23% 77%,#b79968);color:#291803;border-radius:5px}
+.strip,.locked,.symbol{height:100%}
+.strip{animation:reel-run .54s linear infinite}
+.reel:nth-child(2) .strip{animation-duration:.61s}
+.reel:nth-child(3) .strip{animation-duration:.7s}
+.slow .reel:last-child .strip{animation:reel-run 1s ease-out 1}
+@keyframes reel-run{from{transform:translateY(-500%)}to{transform:translateY(0)}}
+.symbol{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4%;padding:6%;font-weight:800;font-size:clamp(11px,min(2vw,3vh),34px)}
+.symbol span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.symbol img{width:92%;height:68%;object-fit:contain}
+.symbol b{font:900 min(10vw,12vh)/1 var(--serif);color:#b67516}
+.locked,.stopped .strip,.still:not(.win) .strip{display:none}
+.stopped .locked{display:block;animation:land .34s ease-out}
+@keyframes land{from{transform:translateY(-32%)}65%{transform:translateY(5%)}to{transform:none}}
+.reach .reels{box-shadow:0 0 0 6px var(--hot),0 0 50px var(--hot)}
+.rainbow.reach .reels{background:linear-gradient(120deg,#ff6161,#ffdb5b,#77f6bf,#75d5ff,#c68cff,#ff82bc)}
+.cutin{position:absolute;inset:auto -5vw;transform:rotate(-6deg) skew(-9deg);background:linear-gradient(90deg,transparent,var(--hot) 25% 75%,transparent);text-align:center;font:1000 min(23vw,24vh)/1.28 system-ui;letter-spacing:.09em;color:#ffef98;text-shadow:0 .04em #971f0a,0 .08em #290700;animation:cut-in 1.15s both}
+@keyframes cut-in{from{translate:100% 0}18%,80%{translate:0 0}to{translate:-110% 0}}
+.payout,.payline{height:23vh;padding-top:4vh}
+.win .payline{display:none}
+.payout{display:grid;align-content:start;justify-items:center;animation:land .45s both}
+.payout strong,.payout span{max-width:100%;overflow-wrap:anywhere;line-height:1.25}
+.payout strong{font-size:min(6vw,5vh);color:white}
+.payout span{font-size:min(4vw,3vh);margin-top:1vh}
+.still:not(.win) .reel:before{content:"✦";display:grid;place-items:center;height:100%;font-size:7vw}
+@media(prefers-reduced-motion:reduce){.jackpot *{animation:none!important}}
